@@ -28,7 +28,7 @@ export interface NumberInputProps extends Omit<InputHTMLAttributes<HTMLInputElem
 
 /** Text input that groups digits for display while exposing plain numeric text to callbacks. */
 export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(function NumberInput(
-  { value, defaultValue, onChange, inputMode, type: _type, valueAsNumber: _valueAsNumber, setValueAs: _setValueAs, ...rest },
+  { value, defaultValue, onChange, onBlur, inputMode, type: _type, valueAsNumber: _valueAsNumber, setValueAs: _setValueAs, ...rest },
   forwardedRef
 ) {
   const controlled = value !== undefined
@@ -60,6 +60,13 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
         setDisplay(groupDigits(raw))
         event.currentTarget.value = raw
         onChange?.(event)
+        event.currentTarget.value = groupDigits(raw)
+      }}
+      onBlur={(event) => {
+        // React Hook Form đọc lại giá trị ô khi blur: đưa số thô ("100000"), không phải "100,000" (ra NaN)
+        const raw = digitsAndDecimal(event.currentTarget.value)
+        event.currentTarget.value = raw
+        onBlur?.(event)
         event.currentTarget.value = groupDigits(raw)
       }}
     />
