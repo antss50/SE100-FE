@@ -13,6 +13,7 @@ interface Batch {
   availableQty: number
   costPrice: number
   lockedByCheckId: number | null
+  displayLockedByCheckId: number | null
 }
 interface Movement {
   quantityChange: number
@@ -186,37 +187,42 @@ describe('STK-04/05 kiểm kho (Manager lên lịch, Inventory Staff kiểm & ho
     )
   }
 
-  it('Manager lên lịch kiểm khóa lô: không bán được, không xuất khác được (luật 32)', async () => {
+  it('lên lịch chưa khóa; nhân viên tạo phiếu mới khóa; hủy A rồi tạo B cùng lịch', async () => {
     await loginAs('manager01')
     const assignees = await get<{ id: number; username: string }[]>('/inventory-checks/assignees')
     expect(assignees.some((u) => u.username === 'inventory01')).toBe(true)
 
-    await schedule([15], { checkType: 'WAREHOUSE' })
-    const b = await batchOf(15)
-    expect(b.lockedByCheckId).not.toBeNull()
-    expect(b.availableQty).toBe(0)
-    await expectFail(
-      '/inventory-checks',
-      post({ checkType: 'WAREHOUSE', scheduledAt: '2026-11-25T09:00:00+07:00', assignedTo: 4, batchIds: [15] }),
-      409,
-      'STK_BATCH_LOCKED'
-    )
-
+    const scheduled = await schedule([15])
+    expect((await batchOf(15)).lockedByCheckId).toBeNull()
+    expect(scheduled.lines).toHaveLength(0)
     await loginAs('inventory01')
+    const a = await send<{ id: number; scheduleId: number; lines: { snapshotQty: number }[] }>(`/inventory-checks/${scheduled.id}/start`, post({}))
+    expect(a.scheduleId).toBe(scheduled.id)
+    expect(a.lines).toHaveLength(1)
+    expect((await batchOf(15)).lockedByCheckId).toBe(a.id)
+    await expectFail(`/inventory-checks/${scheduled.id}/start`, post({}), 409, 'STK_SCHEDULE_USED')
     await expectFail(
       '/disposals',
       post({ issueType: 'DESTROY', reasonCode: 'DAMAGED', reason: 'x', lines: [{ batchId: 15, quantity: 1 }] }),
       409,
       'STK_BATCH_LOCKED'
     )
+    await send(`/inventory-checks/${a.id}/cancel`, post({ reason: 'Đếm sai phạm vi' }))
+    expect((await batchOf(15)).lockedByCheckId).toBeNull()
+    const b = await send<{ id: number; scheduleId: number }>(`/inventory-checks/${scheduled.id}/start`, post({}))
+    expect(b.id).not.toBe(a.id)
+    expect(b.scheduleId).toBe(scheduled.id)
+    expect((await batchOf(15)).lockedByCheckId).toBe(b.id)
+    const history = await get<{ id: number; status: string }[]>(`/inventory-checks/${scheduled.id}/history`)
+    expect(history.map((item) => [item.id, item.status])).toEqual([[a.id, 'CANCELLED'], [b.id, 'IN_PROGRESS']])
   })
 
   it('ô trống không phải 0: lưu nháp giữ null; hoàn tất khi còn ô null → 422 STK_CHECK_INCOMPLETE', async () => {
     await loginAs('manager01')
-    const c = await schedule([15, 9], { checkType: 'DISPLAY' })
-    expect(c.checkType).toBe('DISPLAY')
-
+    const scheduled = await schedule([15, 9], { checkType: 'DISPLAY' })
     await loginAs('inventory01')
+    const c = await send<typeof scheduled>(`/inventory-checks/${scheduled.id}/start`, post({}))
+    expect(c.checkType).toBe('DISPLAY')
     const rows = [
       { lineId: c.lines[0].id, countedQty: 5, note: 'Ghi chú tùy chọn' },
       { lineId: c.lines[1].id, countedQty: null },
@@ -230,10 +236,25 @@ describe('STK-04/05 kiểm kho (Manager lên lịch, Inventory Staff kiểm & ho
     await expectFail(`/inventory-checks/${c.id}/submit`, post({ lines: rows }), 422, 'STK_CHECK_INCOMPLETE')
   })
 
+  it('kiểm kê trưng bày giữ khóa đến khi xác minh lô và hoàn tất trực tiếp', async () => {
+    await loginAs('manager01')
+    const scheduled = await schedule([15], { checkType: 'DISPLAY' })
+    await loginAs('inventory01')
+    const c = await send<typeof scheduled>(`/inventory-checks/${scheduled.id}/start`, post({}))
+    const productId = (await batchOf(15)).productId
+    expect((await batches()).filter((b) => b.productId === productId).every((b) => b.displayLockedByCheckId === c.id)).toBe(true)
+    await expectFail(`/inventory-checks/${c.id}/submit`, post({ lines: [{ lineId: c.lines[0].id, countedQty: c.lines[0].snapshotQty + 1 }] }), 422, 'STK_VERIFY_REQUIRED')
+    expect((await batches()).filter((b) => b.productId === productId).every((b) => b.displayLockedByCheckId === c.id)).toBe(true)
+    const submitted = await send<{ status: string }>(`/inventory-checks/${c.id}/submit`, post({ lines: [{ lineId: c.lines[0].id, countedQty: c.lines[0].snapshotQty + 1, verifiedLots: [{ batchId: 15, quantityChange: 1 }] }] }))
+    expect(submitted.status).toBe('COMPLETED')
+    expect((await batches()).filter((b) => b.productId === productId).every((b) => b.displayLockedByCheckId == null)).toBe(true)
+  })
+
   it('không chênh lệch → NO_DIFFERENCE, gỡ khóa, không đổi tồn, không thẻ kho (luật 32)', async () => {
     await loginAs('manager01')
-    const c = await schedule([15])
+    const scheduled = await schedule([15])
     await loginAs('inventory01')
+    const c = await send<typeof scheduled>(`/inventory-checks/${scheduled.id}/start`, post({}))
     const b0 = await batchOf(15)
     const m0 = (await detail(15)).movements.length
     const res = await send<{ status: string }>(
@@ -250,18 +271,18 @@ describe('STK-04/05 kiểm kho (Manager lên lịch, Inventory Staff kiểm & ho
   it('có chênh lệch → hoàn tất ngay (COMPLETED), không cần duyệt, tự động điều chỉnh tồn + thẻ CHECK_ADJUST', async () => {
     await loginAs('manager01')
     const b0 = await batchOf(15)
-    const c = await schedule([15])
+    const scheduled = await schedule([15])
 
     // Manager không được tự điền số đếm kiểm kê
     await expectFail(
-      `/inventory-checks/${c.id}/counts`,
-      put({ lines: [{ lineId: c.lines[0].id, countedQty: 1 }] }),
+      `/inventory-checks/${scheduled.id}/start`, post({}),
       403,
       'AUTH_FORBIDDEN'
     )
 
     // Inventory Staff được phân công nhập số đếm + ghi chú và hoàn tất kiểm kê trực tiếp
     await loginAs('inventory01')
+    const c = await send<typeof scheduled>(`/inventory-checks/${scheduled.id}/start`, post({}))
     const done = await send<{ status: string }>(
       `/inventory-checks/${c.id}/submit`,
       post({ lines: [{ lineId: c.lines[0].id, countedQty: c.lines[0].snapshotQty - 3, note: 'Vỡ 3 chai khi kiểm kệ' }] })
@@ -293,6 +314,18 @@ describe('STK-06/07 xuất khác', () => {
       '/disposals',
       post({ issueType, reasonCode, reason: 'Hỏng', lines: [{ batchId, quantity }] })
     )
+
+  it.each(['RETURN_DEFECT', 'RETURN_WRONG_PRODUCT', 'RETURN_RECALL'])(
+    'lập phiếu trả NCC với mã lý do %s',
+    async (reasonCode) => {
+      await loginAs('inventory01')
+      const disposal = await send<{ issueType: string; reasonCode: string }>(
+        '/disposals',
+        post({ issueType: 'RETURN_TO_SUPPLIER', reasonCode, reason: 'Trả nhà cung cấp', lines: [{ batchId: 10, quantity: 1 }] })
+      )
+      expect(disposal).toMatchObject({ issueType: 'RETURN_TO_SUPPLIER', reasonCode })
+    }
+  )
 
   it('lập phiếu cách ly ngay (blocked tăng), tồn thực và thẻ kho chưa đổi (luật 33)', async () => {
     await loginAs('inventory01')

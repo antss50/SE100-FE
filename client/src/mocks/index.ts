@@ -14,6 +14,7 @@ import { reportRoutes } from './handlers/reports'
 import { returnRoutes } from './handlers/returns'
 import { shiftRoutes } from './handlers/shifts'
 import { stockRoutes } from './handlers/stock'
+import { transferRoutes } from './handlers/transfers'
 import { supplierRoutes } from './handlers/suppliers'
 import { userRoutes } from './handlers/users'
 import type { HttpMethod } from './http'
@@ -35,6 +36,7 @@ export const mockRoutes: MockRoute[] = [
   ...supplierRoutes,
   ...purchaseOrderRoutes,
   ...stockRoutes,
+  ...transferRoutes,
   ...inventoryCheckRoutes,
   ...disposalRoutes,
   ...reportRoutes,

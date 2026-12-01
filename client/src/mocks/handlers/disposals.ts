@@ -17,7 +17,10 @@ import {
 } from '../stock-ledger'
 
 const ISSUE_TYPES = ['DESTROY', 'TESTER', 'RETURN_TO_SUPPLIER'] as const
-const REASON_CODES = ['EXPIRED', 'NEAR_EXPIRY', 'DAMAGED', 'RECALL', 'RETURN_DEFECT', 'TESTER_USE'] as const
+const REASON_CODES = [
+  'EXPIRED', 'NEAR_EXPIRY', 'DAMAGED', 'RECALL',
+  'RETURN_DEFECT', 'RETURN_WRONG_PRODUCT', 'RETURN_RECALL', 'TESTER_USE',
+] as const
 
 const createSchema = z.object({
   issueType: z.enum(ISSUE_TYPES, { error: 'Loại phiếu chỉ gồm xuất hủy, xuất tester hoặc trả nhà cung cấp' }),
@@ -83,6 +86,7 @@ export function approveDisposalInTx(
     applyStockChange(db, {
       batch,
       change: -line.quantity,
+      location: 'MIXED',
       referenceType: MOVEMENT_TYPE[disposal.issueType],
       referenceId: disposal.id,
       reason: `${disposal.disposalCode}: ${disposal.reason}`,
@@ -174,6 +178,7 @@ export function disposeProductStockForDeactivate(
         applyStockChange(db, {
           batch,
           change: -qty,
+          location: 'MIXED',
           referenceType: 'DISPOSAL',
           referenceId: id,
           reason: `${disposalCode}: ${reason}`,

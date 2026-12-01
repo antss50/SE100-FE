@@ -1,6 +1,9 @@
-import { Gift, Minus, Plus, Trash2 } from 'lucide-react'
+import { useQueries } from '@tanstack/react-query'
+import { AlertTriangle, Gift, Minus, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePosStore } from '../pos-store'
+import { queryKeys } from '../../../lib/query-keys'
+import { ordersService } from '../../../services/orders.service'
 import type { OrderQuote, QuoteLine } from '../../../types/pos'
 import { formatCurrency } from '../../../utils/format'
 import { formatDate } from '../../../utils/format'
@@ -16,12 +19,20 @@ export function CartPanel({ quote, disabled }: CartPanelProps) {
   const items = usePosStore((s) => s.items)
   const names = usePosStore((s) => s.names)
   const setQuantity = usePosStore((s) => s.setQuantity)
+  const setTakeFromDisplay = usePosStore((s) => s.setTakeFromDisplay)
   const removeProduct = usePosStore((s) => s.removeProduct)
   const reset = usePosStore((s) => s.reset)
   const selectedProductId = usePosStore((s) => s.selectedProductId)
   const setSelectedProductId = usePosStore((s) => s.setSelectedProductId)
   const [pickLot, setPickLot] = useState<{ productId: number; name: string } | null>(null)
+  const [stockWarning, setStockWarning] = useState<number | null>(null)
   const cartListRef = useRef<HTMLUListElement | null>(null)
+  const lotQueries = useQueries({
+    queries: items.map((item) => ({
+      queryKey: queryKeys.pos.lots(item.productId),
+      queryFn: () => ordersService.posLots(item.productId),
+    })),
+  })
 
   // Tự động cuộn đến sản phẩm đang được chọn trong giỏ hàng
   useEffect(() => {
@@ -47,14 +58,14 @@ export function CartPanel({ quote, disabled }: CartPanelProps) {
           Giỏ hàng <span className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent">{count} món</span>
         </h2>
         {items.length > 0 && !disabled && (
-          <button type="button" onClick={reset} className="text-xs font-semibold text-danger hover:underline">
+          <button type="button" onClick={() => { reset(); setStockWarning(null) }} className="text-xs font-semibold text-danger hover:underline">
             Xóa giỏ
           </button>
         )}
       </div>
       <ul ref={cartListRef} className="max-h-72 divide-y divide-line overflow-y-auto">
         {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted">Chưa có sản phẩm. Quét mã hoặc chọn từ danh sách.</li>}
-        {items.map((item) => {
+        {items.map((item, index) => {
           const lines = (byProduct.get(item.productId) ?? []).filter((l) => l.lineType === 'NORMAL')
           const name = lines[0]?.productName ?? names[item.productId] ?? `Sản phẩm #${item.productId}`
           const gross = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0)
@@ -67,6 +78,13 @@ export function CartPanel({ quote, disabled }: CartPanelProps) {
             lots.set(a.lotCode, { qty: (prev?.qty ?? 0) + a.quantity, exp: a.expDate, overridden: a.overridden })
           }
           const isSelected = item.productId === selectedProductId
+          const availableLots = lotQueries[index]?.data?.data
+          const warehouseQty = availableLots?.reduce((sum, lot) => sum + lot.warehouseQty, 0) ?? lines[0]?.warehouseQty
+          const displayQty = availableLots?.reduce((sum, lot) => sum + lot.displayQty, 0) ?? lines[0]?.displayQty
+          const availableQty = (item.takeFromDisplay ?? true) ? displayQty : warehouseQty
+          const issue = quote?.issues.find((entry) => entry.productId === item.productId)
+          const takeFromDisplay = item.takeFromDisplay ?? true
+          const otherQty = takeFromDisplay ? warehouseQty : displayQty
           return (
             <li
               key={item.productId}
@@ -90,10 +108,30 @@ export function CartPanel({ quote, disabled }: CartPanelProps) {
                   onClick={(e) => {
                     e.stopPropagation()
                     removeProduct(item.productId)
+                    setStockWarning(null)
                   }}
                   className="rounded-lg p-1 text-muted hover:bg-danger-soft hover:text-danger"
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="mt-1" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={takeFromDisplay}
+                  aria-label={`Lấy hàng trên kệ: ${name}`}
+                  disabled={disabled || otherQty === undefined || otherQty <= 0}
+                  onClick={() => {
+                    setTakeFromDisplay(item.productId, !takeFromDisplay)
+                    setStockWarning(null)
+                  }}
+                  className="flex w-full items-center justify-between gap-2 text-left text-xs font-semibold text-ink disabled:opacity-60"
+                >
+                  <span>Lấy hàng trên kệ</span>
+                  <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${takeFromDisplay ? 'bg-accent' : 'bg-muted/50'}`} aria-hidden="true">
+                    <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform ${takeFromDisplay ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+                  </span>
                 </button>
               </div>
               <p className="mt-0.5 text-xs text-muted">
@@ -118,13 +156,22 @@ export function CartPanel({ quote, disabled }: CartPanelProps) {
                   </button>
                 )}
               </p>
+              {(issue || (availableQty !== undefined && item.quantity > availableQty) || stockWarning === item.productId) && (
+                <p role="alert" className="mt-2 flex items-start gap-1 text-xs font-semibold text-danger">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                  {issue?.message ?? `Không đủ hàng ${takeFromDisplay ? 'trên kệ' : 'trong kho'} (${availableQty ?? 0} khả dụng). Hãy chủ động đổi vị trí lấy hàng hoặc giảm số lượng.`}
+                </p>
+              )}
               <div className="mt-2 flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
                 <div className="inline-flex items-center rounded-xl border border-line">
                   <button
                     type="button"
                     aria-label={`Giảm số lượng ${name}`}
                     disabled={disabled}
-                    onClick={() => setQuantity(item.productId, item.quantity - 1)}
+                    onClick={() => {
+                      setQuantity(item.productId, item.quantity - 1)
+                      setStockWarning(null)
+                    }}
                     className="p-2 text-ink-soft hover:bg-card"
                   >
                     <Minus className="size-3.5" aria-hidden="true" />
@@ -136,7 +183,14 @@ export function CartPanel({ quote, disabled }: CartPanelProps) {
                     type="button"
                     aria-label={`Tăng số lượng ${name}`}
                     disabled={disabled}
-                    onClick={() => setQuantity(item.productId, item.quantity + 1)}
+                    onClick={() => {
+                      if (availableQty === undefined || item.quantity >= availableQty) {
+                        setStockWarning(item.productId)
+                        return
+                      }
+                      setQuantity(item.productId, item.quantity + 1)
+                      setStockWarning(null)
+                    }}
                     className="p-2 text-ink-soft hover:bg-card"
                   >
                     <Plus className="size-3.5" aria-hidden="true" />

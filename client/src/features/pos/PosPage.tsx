@@ -10,7 +10,7 @@ import { ordersService } from '../../services/orders.service'
 import { shiftsService } from '../../services/shifts.service'
 import type { CartInput, OrderRecord, PosProduct } from '../../types/pos'
 import { getErrorMessage } from '../../utils/error'
-import { formatDateTime, roundVnd1000 } from '../../utils/format'
+import { formatDateTime, settlementAmount } from '../../utils/format'
 import { CartPanel } from './components/CartPanel'
 import { CustomerPanel } from './components/CustomerPanel'
 import { DraftsModal } from './components/DraftsModal'
@@ -98,21 +98,38 @@ export function PosPage() {
     onError: (e) => toast.error(getErrorMessage(e)),
   })
 
-  const onAdd = useCallback(
-    (p: PosProduct) => {
-      addProduct(p.id, p.productName)
-    },
-    [addProduct]
-  )
+  const onAdd = useCallback(async (p: PosProduct): Promise<boolean> => {
+    try {
+      const response = await queryClient.fetchQuery({
+        queryKey: queryKeys.pos.lots(p.id),
+        queryFn: () => ordersService.posLots(p.id),
+        staleTime: 0,
+      })
+      const displayQty = response.data.reduce((sum, lot) => sum + lot.displayQty, 0)
+      const warehouseQty = response.data.reduce((sum, lot) => sum + lot.warehouseQty, 0)
+      const existing = usePosStore.getState().items.find((item) => item.productId === p.id)
+      const takeFromDisplay = existing?.takeFromDisplay ?? (displayQty > 0)
+      const available = takeFromDisplay ? displayQty : warehouseQty
+      if (available <= (existing?.quantity ?? 0)) {
+        toast.error(existing
+          ? `${p.productName}: không đủ hàng ${takeFromDisplay ? 'trên kệ' : 'trong kho'}. Hãy chủ động đổi vị trí lấy hàng hoặc giảm số lượng.`
+          : `${p.productName}: không còn hàng khả dụng để bán.`)
+        return false
+      }
+      addProduct(p.id, p.productName, 1, takeFromDisplay)
+      return true
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+      return false
+    }
+  }, [addProduct, queryClient])
 
-  const canComplete = !noShift && items.length > 0 && Boolean(quote) && quote!.issues.length === 0
+  const canComplete = !noShift && !quoteQuery.isFetching && items.length > 0 && Boolean(quote) && quote!.issues.length === 0
   const completeRef = useRef<() => void>(() => undefined)
   completeRef.current = () => {
     if (!canComplete || complete.isPending) return
     const s = usePosStore.getState()
-    const hasDiscount = Boolean(voucherCode.trim() || (quote?.orderDiscountAmount ?? 0) > 0 || (quote?.discountAmount ?? 0) > 0)
-    const rawDue = quote?.amountDue ?? 0
-    const effectiveDue = hasDiscount ? roundVnd1000(rawDue) : rawDue
+    const effectiveDue = settlementAmount(quote?.amountDue ?? 0, s.paymentMethod)
     if (s.paymentMethod === 'CASH' && (Number(s.amountReceived) || 0) < effectiveDue) {
       toast.error('Khách đưa thiếu tiền, chưa thể hoàn tất')
       return
@@ -178,7 +195,7 @@ export function PosPage() {
         <ProductSearchPanel searchRef={searchRef} scanRef={scanRef} disabled={noShift} onAdd={onAdd} />
         <div className="space-y-4 lg:sticky lg:top-4 self-start">
           <CustomerPanel phoneRef={phoneRef} quote={quote} disabled={noShift} />
-          <CartPanel quote={quote} disabled={noShift} />
+          <CartPanel quote={quoteQuery.isFetching ? undefined : quote} disabled={noShift} />
           <PaymentPanel
             quote={quote}
             quoting={quoteQuery.isFetching}

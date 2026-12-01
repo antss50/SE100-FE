@@ -18,10 +18,11 @@
 | SUPPLIER (SUPP-01..03) | 7 |
 | STOCK · Nhập kho (STK-01) | 7 |
 | STOCK · Tồn kho theo lô, cận hạn (STK-02, STK-03) | 4 |
+| STOCK · Điều chuyển kho/kệ (STK-TRANSFER) | 3 |
 | STOCK · Kiểm kho (STK-04, STK-05) | 8 |
 | STOCK · Xuất hủy / tester / trả NCC (STK-06, STK-07) | 5 |
 | REPORT · Báo cáo (REP-01..06, PROM-04) | 6 |
-| **Tổng** | **102** |
+| **Tổng** | **105** |
 
 ## Kiểu dùng chung
 
@@ -291,12 +292,14 @@ Giá luôn do máy chủ tính bằng đúng thuật toán 4 tầng ở KHUYEN_M
 ### `POST /orders/quote` — POS-02, POS-03
 - **Quyền:** `POS_CHECKOUT` (`PROMOTION_APPLY_VOUCHER` nếu có `voucherCode`, `LOYALTY_REDEEM` nếu `pointsRequested > 0`) · **Request:** `CartInput` · **Response 200:** `OrderQuote` (không ghi gì)
 - Tính giá bằng `calculateOrder` (tầng 1 dòng hàng, tầng 2 hạng thẻ, tầng 3 bậc thang/voucher/quà, tầng 4 điểm), phân bổ lô FEFO tách lô (lô thu ngân chọn tay đứng đầu). Thiếu tồn thì ghi vào `issues`, không báo lỗi. Voucher không dùng được / thua bậc thang thì lý do nằm ở `messages`.
+- `subtotalAmount` là tổng giá niêm yết trước giảm. Trên POS, **Tổng tiền hàng** là tổng `lineTotal` của các sản phẩm đang hiển thị trong giỏ (đã áp khuyến mãi và điểm, chưa làm tròn tiền mặt), bằng `totalAmount` của báo giá. Khi hoàn tất bằng `CASH`, chỉ số tiền khách phải trả được làm tròn đến 1.000đ (dư từ 500đ làm tròn lên); `BANK_TRANSFER` và `CARD` giữ nguyên.
 - **Ghi chú (D45):** lô chọn tay hết hạn/hết tồn thì tự quay về FEFO và trả cảnh báo trong `messages`, không lỗi.
 - **Lỗi:** `404 POS_PRODUCT_NOT_FOUND`, `422 POS_PRODUCT_NOT_SELLABLE`, `422 POS_QUANTITY_INVALID`, `404 CUS_NOT_FOUND`, `422 POS_CUSTOMER_INACTIVE`, `404 STK_BATCH_NOT_FOUND`, `422 POS_BATCH_NOT_SELLABLE`, `403 AUTH_FORBIDDEN`
 
 ### `POST /orders/complete` — POS-03 (hoàn tất = 1 giao dịch, luật 40)
 - **Quyền:** `POS_CHECKOUT` · **Request:** `CartInput` + `{ paymentMethod: CASH|BANK_TRANSFER|CARD, amountReceived?, draftId? }` · **Response 201:** `OrderRecord` (`COMPLETED`)
 - Một giao dịch: tính lại giá/lô/lượt voucher; kiểm tiền; mỗi dòng (kể cả quà) trừ lô qua thẻ kho `SALE` (`referenceId` = id đơn); ghi ORDERS/ORDER_DETAILS (`unitCost` = giá vốn lô); khách đang hoạt động thì ghi `REDEEM` (−điểm dùng), `EARN` (`floor((totalAmount − exchangeCreditAmount) / POINT_EARN_AMOUNT)`, đơn đổi hàng tích theo tiền khách thực nộp), cộng `totalSpent` (`totalAmount`), xét hạng ngay (chỉ tăng); đổi lô tay khác lô FEFO đầu tiên thì ghi audit `OVERRIDE_FEFO`. Đơn đổi hàng (`exchangeReturnId`): `amountDue = totalAmount − exchangeCreditAmount`, gắn `exchangeOrderId` cho phiếu trả.
+- Đơn tiền mặt ghi `roundingAdjustment` và `totalAmount` sau làm tròn; `changeDue` tính từ số thực thu. `subtotalAmount` và từng khoản giảm giữ nguyên số gốc. Chuyển khoản/thẻ có `roundingAdjustment = 0`.
 - **Lỗi:** `409 POS_SHIFT_NOT_OPEN`, `409 POS_DRAFT_NOT_FOUND`, `422 POS_CART_EMPTY`, `422 POS_INSUFFICIENT_STOCK`, `422 PROM_VOUCHER_INVALID`, `422 POS_POINTS_EXCEED_LIMIT`, `422 POS_CASH_INSUFFICIENT` (tiền mặt thiếu, luật 39), `422 RET_EXCHANGE_BELOW_CREDIT` (hàng mới < hàng cũ), `409 RET_EXCHANGE_ALREADY_USED`, `404 RET_NOT_FOUND`, `422 RET_NOT_EXCHANGE`, `409 STK_BATCH_LOCKED`, `422 STK_INSUFFICIENT_STOCK`, và các lỗi của `quote`
 
 ### `GET /orders/drafts`, `POST /orders/drafts`, `POST /orders/{id}/cancel` — POS-02 (đơn nháp)
@@ -319,8 +322,9 @@ Kiểu: `ReturnOrderRecord` (RETURN_ORDERS kèm `lines[]` RETURN_ORDER_DETAILS, 
 - **Lỗi:** `404 POS_ORDER_NOT_FOUND`, `422 RET_ORDER_NOT_COMPLETED`
 
 ### `POST /returns/quote` — POS-04
-- **Quyền:** `POS_RETURN` · **Request:** `{ originalOrderId, reason, items: [{ orderDetailId, quantity, condition }] }` · **Response 200:** `{ lines: [{ orderDetailId, kind, quantity, refundAmount, toBlocked, productName }], totalRefund, pointsRevoked, messages[], refundMethod, cashShortfall }` (không ghi gì)
+- **Quyền:** `POS_RETURN` · **Request:** `{ originalOrderId, reason, items: [{ orderDetailId, quantity, condition }], refundMethod? }` · **Response 200:** `{ lines: [{ orderDetailId, kind, quantity, refundAmount, toBlocked, productName }], totalRefund, roundingAdjustment, pointsRevoked, messages[], refundMethod, cashShortfall }` (không ghi gì)
 - `refundMethod` là hình thức thực tế: đổi ý luôn `EXCHANGE`; hoàn `CASH` mà két ca hiện tại không đủ tiền mặt (đầu ca + thu tiền mặt − chi hoàn tiền mặt) thì chuyển `BANK_TRANSFER` và `cashShortfall = true` (luật 23).
+- Hoàn `CASH` làm tròn `totalRefund` đến 1.000đ, ghi chênh lệch vào `roundingAdjustment`; hoàn `BANK_TRANSFER` và đổi hàng giữ nguyên số gốc. Nếu két thiếu và tự chuyển sang `BANK_TRANSFER`, tổng hoàn không làm tròn.
 - **Lỗi:** `404 POS_ORDER_NOT_FOUND`, `422 RET_ORDER_NOT_COMPLETED`, `422 RET_EXPIRED` (quá `maxReturnDays`, luật 16), `422 RET_NO_ITEMS`, `422 RET_SEAL_BROKEN` (đổi ý mà hàng đã mở seal), `422 RET_DUPLICATE_LINE`, `404 RET_LINE_NOT_FOUND`, `422 RET_QUANTITY_EXCEEDED` (vượt số đã mua/còn lại), `422 RET_REFUND_NOT_ALLOWED`, `422 RET_INVALID`
 
 ### `POST /returns` — POS-04 (một giao dịch: nhận hàng + hoàn tiền)
@@ -330,7 +334,7 @@ Kiểu: `ReturnOrderRecord` (RETURN_ORDERS kèm `lines[]` RETURN_ORDER_DETAILS, 
 - Đổi hàng: sau phiếu `EXCHANGE`, thu ngân lập đơn bán với `exchangeReturnId` (xem `POST /orders/complete`).
 
 ### `GET /returns` — POS-04
-- **Quyền:** `POS_VIEW` (thu ngân chỉ thấy phiếu của mình) · **Query:** `keyword` (mã phiếu, mã hóa đơn), `reason`, `page`, `pageSize` · **Response 200:** `PaginatedData<ReturnListItem>`
+- **Quyền:** `POS_VIEW` (thu ngân chỉ thấy phiếu của mình) · **Query:** `keyword` (mã phiếu, mã hóa đơn), `reason`, `fromDate`, `toDate` (`YYYY-MM-DD`, theo ngày lập phiếu), `page`, `pageSize` · **Response 200:** `PaginatedData<ReturnListItem>`
 
 ### `GET /returns/{id}` — POS-04
 - **Quyền:** `POS_VIEW` · **Response 200:** `ReturnOrderRecord` · **Lỗi:** `404 RET_NOT_FOUND`, `403 AUTH_FORBIDDEN`
@@ -424,9 +428,22 @@ Kiểu: `PurchaseOrder` (header: `id, poCode, supplierId, supplierCode, supplier
 ### `GET /stock/batches/{id}` — STK-02
 - **Quyền:** `STOCK_VIEW` | `STOCK_EXPIRY_VIEW` · **Response 200:** `StockBatchDetail = StockBatchItem + { supplierName, retailPrice, pendingDisposalQty, movements: [{ id, batchId, referenceType, referenceId, referenceCode, quantityChange, balanceAfter, reason, createdBy, createdByName, createdAt }] }` (thẻ kho mới nhất trước) · **Lỗi:** `404 STK_BATCH_NOT_FOUND`
 
+## STOCK · Điều chuyển kho/kệ (STK-TRANSFER)
+
+`StockTransfer` gồm `id, transferCode, direction (WAREHOUSE_TO_DISPLAY|DISPLAY_TO_WAREHOUSE), lines[], lineCount, productCount, totalQuantity, note?, createdAt, createdByName`. Mỗi dòng có `batchId, productId, sku, productName, lotCode, expDate, quantity, warehouseBefore, warehouseAfter, displayBefore, displayAfter`. Tổng tồn lô không đổi.
+
+### `GET /stock/transfers`
+- **Quyền:** `STOCK_TRANSFER_VIEW` · **Query:** `keyword`, `direction`, `page`, `pageSize` · **Response 200:** `PaginatedData<StockTransfer>`
+
+### `GET /stock/transfers/{id}`
+- **Quyền:** `STOCK_TRANSFER_VIEW` · **Response 200:** `StockTransfer` · **Lỗi:** `404 STK_TRANSFER_NOT_FOUND`
+
+### `POST /stock/transfers`
+- **Quyền:** `STOCK_TRANSFER_CREATE` · **Request:** `{ direction, note?, lines: [{ batchId, quantity (>0) }] }` · **Response 201:** `StockTransfer` · **Lỗi:** `422 STK_LOCATION_INSUFFICIENT` nếu vị trí xuất không đủ hàng khả dụng.
+
 ## STOCK · Kiểm kho (STK-04, STK-05)
 
-Kiểu: `InventoryCheck` (`id, checkCode (CHKyyyymmdd-nn), scopeNote, status IN_PROGRESS|WAITING_APPROVAL|APPROVED|REJECTED|CANCELLED|NO_DIFFERENCE, snapshotAt, createdBy, createdByName, submittedAt, approvedBy, approvedByName, approvedAt, rejectReason, lineCount, differenceLineCount, totalDifference`), `InventoryCheckDetail = InventoryCheck + lines[]` (dòng: `id, batchId, productId, sku, productName, lotCode, expDate, snapshotQty, countedQty (null = chưa nhập), differenceQty, note`).
+Kiểu: `InventoryCheck` (`id, checkCode (lịch SCHyyyymmdd-nn, phiếu CHKyyyymmdd-nn), recordType SCHEDULE|CHECK, scheduleId (phiếu tham chiếu lịch), checkType WAREHOUSE|DISPLAY, scheduledAt, assignedTo, batchIds/productIds (phạm vi lịch), scopeNote, status SCHEDULED|IN_PROGRESS|COMPLETED|WAITING_APPROVAL|APPROVED|REJECTED|CANCELLED|NO_DIFFERENCE, snapshotAt, createdBy, createdByName, submittedAt, approvedBy, approvedByName, approvedAt, rejectReason, lineCount, differenceLineCount, totalDifference`), `InventoryCheckDetail = InventoryCheck + lines[]` (dòng: `id, batchId, productId, sku, productName, lotCode, expDate, snapshotQty, countedQty (null = chưa nhập), differenceQty, note`). Lịch có `lines=[]`; phiếu giữ `scheduleId` ngay cả khi bị hủy.
 
 ### `GET /inventory-checks`
 - **Quyền:** `STOCK_CHECK_VIEW` · **Query:** `keyword` (mã phiếu, phạm vi), `status`, `page`, `pageSize` · **Response 200:** `PaginatedData<InventoryCheck>`
@@ -434,9 +451,16 @@ Kiểu: `InventoryCheck` (`id, checkCode (CHKyyyymmdd-nn), scopeNote, status IN_
 ### `GET /inventory-checks/{id}`
 - **Quyền:** `STOCK_CHECK_VIEW` · **Response 200:** `InventoryCheckDetail` · **Lỗi:** `404 STK_CHECK_NOT_FOUND`
 
-### `POST /inventory-checks` — STK-04 (bắt đầu kiểm: chụp tồn + khóa lô)
-- **Quyền:** `STOCK_CHECK_CREATE` · **Request:** `{ scopeNote?, batchIds: number[] (>= 1) }` · **Response 201:** `InventoryCheckDetail` (`IN_PROGRESS`, `snapshotQty` = tồn lúc bấm, mỗi lô `lockedByCheckId` = id phiếu)
-- **Lỗi:** `400 COMMON_VALIDATION_FAILED`, `404 STK_BATCH_NOT_FOUND`, `409 STK_BATCH_LOCKED` (lô đang bị phiếu khác khóa)
+### `GET /inventory-checks/{scheduleId}/history`
+- **Quyền:** `STOCK_CHECK_VIEW` · **Response 200:** các phiếu đã tạo từ lịch, gồm phiếu đã hủy để truy vết lần tạo lại.
+
+### `POST /inventory-checks` — quản lý lên lịch
+- **Quyền:** `STOCK_ADJUST_APPROVE` · **Request:** `{ checkType, scheduledAt, assignedTo, scopeNote?, batchIds? (trong kho), productIds? (trưng bày) }` · **Response 201:** lịch `SCHEDULED`. Chưa chụp tồn, chưa khóa lô.
+
+### `POST /inventory-checks/{scheduleId}/start` — nhân viên tạo phiếu và bắt đầu kiểm
+- **Quyền:** `STOCK_CHECK_CREATE`, chỉ nhân viên được phân công · **Response 201:** phiếu mới `IN_PROGRESS` với `scheduleId`; chụp tồn hiện tại và khóa lô theo `lockedByCheckId` của phiếu.
+- Chỉ tạo khi lịch chưa hủy và mọi phiếu trước từ lịch này đều đã hủy. Phiếu A bị hủy thì có thể tạo phiếu B cùng lịch, chụp lại tồn hiện tại.
+- **Lỗi:** `403 AUTH_FORBIDDEN`, `409 STK_SCHEDULE_USED`, `409 STK_BATCH_LOCKED`.
 
 ### `PUT /inventory-checks/{id}/counts` — STK-04 (lưu nháp)
 - **Quyền:** `STOCK_CHECK_CREATE` · **Request:** `{ lines: [{ lineId, countedQty: number | null, note? }] }` (`null` = chưa nhập; ô trống không phải 0) · **Response 200:** `InventoryCheckDetail`
@@ -444,11 +468,11 @@ Kiểu: `InventoryCheck` (`id, checkCode (CHKyyyymmdd-nn), scopeNote, status IN_
 
 ### `POST /inventory-checks/{id}/submit` — STK-04
 - **Quyền:** `STOCK_CHECK_CREATE` · **Request:** như `counts` (lưu số đếm lần cuối rồi gửi) · **Response 200:** `InventoryCheckDetail`
-- Mọi dòng phải có `countedQty`; tính `differenceQty = countedQty − snapshotQty`; gỡ khóa các lô. Không dòng nào chênh lệch thì `NO_DIFFERENCE` (tự hoàn tất, luật 32); ngược lại `WAITING_APPROVAL`.
+- Mọi dòng phải có `countedQty`; tính `differenceQty = countedQty − snapshotQty`. Khi nhân viên kết thúc kiểm thì gỡ khóa. Không chênh lệch: `NO_DIFFERENCE`. Kiểm kho có chênh lệch: `COMPLETED`, tự điều chỉnh tồn. Kiểm kệ có chênh lệch: `WAITING_APPROVAL` để quản lý xác minh lô và duyệt.
 - **Lỗi:** `422 STK_CHECK_INCOMPLETE`, `409 STK_CHECK_NOT_IN_PROGRESS`
 
 ### `POST /inventory-checks/{id}/cancel` — STK-04
-- **Quyền:** `STOCK_CHECK_CREATE` · **Response 200:** `InventoryCheckDetail` (`CANCELLED`, gỡ khóa lô) · **Lỗi:** `409 STK_CHECK_NOT_IN_PROGRESS`
+- **Quyền:** quản lý hủy lịch chưa dùng (`STOCK_ADJUST_APPROVE`); nhân viên được phân công hủy phiếu đang kiểm (`STOCK_CHECK_CREATE`) · **Response 200:** `CANCELLED`; hủy phiếu gỡ khóa, giữ lịch để có thể tạo phiếu khác · **Lỗi:** `409 STK_CHECK_NOT_IN_PROGRESS`, `409 STK_SCHEDULE_USED`
 
 ### `POST /inventory-checks/{id}/approve` — STK-05
 - **Quyền:** `STOCK_ADJUST_APPROVE` · **Response 200:** `InventoryCheckDetail` (`APPROVED`)
@@ -461,7 +485,7 @@ Kiểu: `InventoryCheck` (`id, checkCode (CHKyyyymmdd-nn), scopeNote, status IN_
 
 ## STOCK · Xuất hủy / tester / trả NCC (STK-06, STK-07)
 
-Kiểu: `Disposal` (`id, disposalCode (DISPyyyymmdd-nn), issueType DESTROY|TESTER|RETURN_TO_SUPPLIER, reasonCode EXPIRED|NEAR_EXPIRY|DAMAGED|RECALL|RETURN_DEFECT|TESTER_USE, status WAITING_APPROVAL|APPROVED|REJECTED, reason, requestedBy, requestedByName, createdAt, approvedBy, approvedByName, approvedAt, rejectReason, lineCount, totalQuantity, totalCost (null đến khi duyệt)`), `DisposalDetail = Disposal + lines[]` (dòng: `id, batchId, productId, sku, productName, lotCode, expDate, quantity, blockedAddedQty, unitCost (null đến khi duyệt), itemReason`). Không có trạng thái Nháp (D8).
+Kiểu: `Disposal` (`id, disposalCode (DISPyyyymmdd-nn), issueType DESTROY|TESTER|RETURN_TO_SUPPLIER, reasonCode EXPIRED|NEAR_EXPIRY|DAMAGED|RECALL|RETURN_DEFECT|RETURN_WRONG_PRODUCT|RETURN_RECALL|TESTER_USE, status WAITING_APPROVAL|APPROVED|REJECTED, reason, requestedBy, requestedByName, createdAt, approvedBy, approvedByName, approvedAt, rejectReason, lineCount, totalQuantity, totalCost (null đến khi duyệt)`), `DisposalDetail = Disposal + lines[]` (dòng: `id, batchId, productId, sku, productName, lotCode, expDate, quantity, blockedAddedQty, unitCost (null đến khi duyệt), itemReason`). Không có trạng thái Nháp (D8).
 
 ### `GET /disposals`
 - **Quyền:** `STOCK_DISPOSAL_VIEW` · **Query:** `keyword` (mã phiếu, lý do), `status`, `issueType`, `page`, `pageSize` · **Response 200:** `PaginatedData<Disposal>`

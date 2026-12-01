@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     server: {
+      watch: { ignored: ['**/test-results*/**', '**/playwright-report/**'] },
       proxy: {
         '/api': {
           target: backendTarget,

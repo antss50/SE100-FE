@@ -1,6 +1,7 @@
-import { Download } from 'lucide-react'
-import { Button, Input, Select, cn } from '../../components/ui'
+import { Download, Printer } from 'lucide-react'
+import { Button, Input, Select, cn, toast } from '../../components/ui'
 import type { ReportGranularity } from '../../types/reports'
+import { printReport } from '../../utils/print-document'
 import { PRESET_LABELS, presetRange, type RangePreset, type ReportRangeController } from './report-range'
 
 const GRANULARITY_OPTIONS = [
@@ -16,10 +17,11 @@ export interface ReportFiltersProps {
   /** Bỏ trống thì không hiện nút xuất. */
   onExport?: () => void
   exportDisabled?: boolean
+  printDisabled?: boolean
 }
 
 /** Bộ lọc chung: nút nhanh, từ ngày/đến ngày (kiểm `fromDate ≤ toDate`), kỳ gộp, so sánh kỳ trước, xuất CSV. */
-export function ReportFilters({ controller, showGranularity, showCompare, onExport, exportDisabled }: ReportFiltersProps) {
+export function ReportFilters({ controller, showGranularity, showCompare, onExport, exportDisabled, printDisabled }: ReportFiltersProps) {
   const { state, error, setRange, setGranularity, setCompare } = controller
   return (
     <section aria-label="Bộ lọc báo cáo" className="space-y-3 rounded-2xl border border-line bg-white p-4">
@@ -81,6 +83,19 @@ export function ReportFilters({ controller, showGranularity, showCompare, onExpo
             Xuất CSV
           </Button>
         )}
+        <Button
+          variant="secondary"
+          icon={<Printer className="size-4" aria-hidden="true" />}
+          disabled={printDisabled || error !== null}
+          onClick={(event) => {
+            const panel = event.currentTarget.closest<HTMLElement>('[role="tabpanel"]')
+            if (!panel || !printReport(panel, panel.getAttribute('aria-label') ?? 'Báo cáo', state.fromDate, state.toDate)) {
+              toast.error('Không in được báo cáo. Vui lòng thử lại.')
+            }
+          }}
+        >
+          In báo cáo
+        </Button>
       </div>
       {error && (
         <p role="alert" className="text-sm font-medium text-danger">

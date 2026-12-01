@@ -1,10 +1,14 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { roundVnd1000 } from '../../utils/format'
+import type { OrderQuote } from '../../types/pos'
+import { ordersService } from '../../services/orders.service'
+import { CartPanel } from './components/CartPanel'
 import { PaymentPanel } from './components/PaymentPanel'
 import { usePosStore } from './pos-store'
 
-describe('Quy tắc làm tròn tiền khi áp mã giảm giá (roundVnd1000)', () => {
+describe('Quy tắc làm tròn tiền mặt (roundVnd1000)', () => {
   it('làm tròn xuống 0đ khi phần dư < 500đ', () => {
     expect(roundVnd1000(0)).toBe(0)
     expect(roundVnd1000(200)).toBe(0)
@@ -65,19 +69,51 @@ describe('Focus sản phẩm khi chọn (pos-store selectedProductId)', () => {
   })
 })
 
+describe('Vị trí lấy hàng trên từng dòng giỏ POS', () => {
+  it('hiện công tắc ngay khi thêm sản phẩm, mặc định lấy kệ và cảnh báo khi kệ thiếu', async () => {
+    const lots = vi.spyOn(ordersService, 'posLots').mockResolvedValue({ success: true, data: [{ batchId: 1, lotCode: 'L1', expDate: '2027-01-01', sellableQty: 7, warehouseQty: 5, displayQty: 2, nearExpiry: false }] })
+    const scrollIntoView = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = vi.fn()
+    usePosStore.getState().reset()
+    usePosStore.getState().addProduct(101, 'Serum thử', 3)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    try {
+      render(<QueryClientProvider client={client}><CartPanel quote={undefined} disabled={false} /></QueryClientProvider>)
+      const toggle = screen.getByRole('switch', { name: /Lấy hàng trên kệ: Serum thử/ })
+      expect(toggle.getAttribute('aria-checked')).toBe('true')
+      await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+      expect(screen.queryByText(/Trong kho: 5 · Trưng bày: 2/)).toBeNull()
+      expect(screen.getByRole('alert').textContent).toContain('Không đủ hàng trên kệ')
+      fireEvent.click(toggle)
+      expect(toggle.getAttribute('aria-checked')).toBe('false')
+      expect(usePosStore.getState().items[0].takeFromDisplay).toBe(false)
+      expect(screen.queryByRole('alert')).toBeNull()
+    } finally {
+      lots.mockRestore()
+      Element.prototype.scrollIntoView = scrollIntoView
+    }
+  })
+})
+
 describe('PaymentPanel: Sticky thanh toán và làm tròn', () => {
   beforeEach(() => {
     usePosStore.getState().reset()
   })
 
-  const mockQuote = {
-    lines: [],
+  const mockQuote: OrderQuote = {
+    lines: [{
+      key: '1-0', productId: 1, sku: 'SKU-1', productName: 'Sản phẩm thử', quantity: 1,
+      warehouseQty: 1, displayQty: 0, unitPrice: 500_000, lineType: 'NORMAL',
+      linePromotionId: null, linePromotionName: null, promoGroupNo: null,
+      lineDiscount: 0, tierDiscount: 0, orderDiscount: 74_550, pointsDiscount: 0,
+      lineTotal: 425_450, taxAmount: 0, allocations: [],
+    }],
     subtotalAmount: 500_000,
     lineDiscountAmount: 0,
     tierDiscountAmount: 0,
     orderPromotionId: 10,
     orderPromotionName: 'Voucher GIAM15',
-    orderDiscountAmount: 74_550, // Lẻ 550đ -> phải làm tròn lên 75.000đ
+    orderDiscountAmount: 74_550, // Khoản giảm giữ nguyên, chỉ tổng phải trả bằng tiền mặt được làm tròn.
     pointsUsed: 0,
     pointsDiscountAmount: 0,
     discountAmount: 74_550,
@@ -117,8 +153,32 @@ describe('PaymentPanel: Sticky thanh toán và làm tròn', () => {
 
     // Số tiền phải trả sau làm tròn (425.450đ dư 450 < 500 => 425.000đ)
     expect(screen.getByText('425.000 đ')).toBeDefined()
+    expect(screen.getByText('Tiền mặt · làm tròn đến 1.000 đ')).toBeDefined()
+    expect(screen.getByText('Tổng tiền hàng').parentElement?.textContent).toContain('425.450 đ')
+    expect(screen.getByText('Giá niêm yết').parentElement?.textContent).toContain('500.000 đ')
 
     // Tiền khách đưa 500.000đ -> Tiền thừa trả khách: 75.000đ
     expect(screen.getByText(/Tiền thừa trả khách: 75.000 đ/i)).toBeDefined()
+  })
+
+  it('đổi sang chuyển khoản thì hiển thị tổng gốc, giữ nguyên tiền hàng và tiền giảm', () => {
+    render(
+      <PaymentPanel
+        quote={mockQuote}
+        quoting={false}
+        disabled={false}
+        completing={false}
+        savingDraft={false}
+        onComplete={vi.fn()}
+        onSaveDraft={vi.fn()}
+        onReturn={vi.fn()}
+      />
+    )
+    expect(screen.getByText('425.000 đ')).toBeDefined()
+    fireEvent.click(screen.getByRole('radio', { name: 'Chuyển khoản' }))
+    expect(screen.getAllByText('425.450 đ')).toHaveLength(2)
+    expect(screen.getByText('Chuyển khoản · không làm tròn')).toBeDefined()
+    expect(screen.getByText('500.000 đ')).toBeDefined()
+    expect(screen.getAllByText(/74.550 đ/).length).toBeGreaterThan(0)
   })
 })

@@ -61,7 +61,7 @@ export function ReturnLinesTable({ lines, selection, onChange }: ReturnLinesTabl
             }
             const disabled = l.returnableQuantity <= 0
             const isFocused = focusedLineId === l.id && sel.selected
-            const displayReason: ReturnReason | '' = sel.selected ? sel.reason : ''
+            const displayReason: ReturnReason = sel.reason || 'DEFECTIVE'
             const displayCondition: ItemCondition | '' = sel.selected ? sel.condition : ''
             const isChangeOfMind = sel.selected && sel.reason === 'CHANGE_OF_MIND'
 
@@ -142,17 +142,16 @@ export function ReturnLinesTable({ lines, selection, onChange }: ReturnLinesTabl
                     value={displayReason}
                     onFocus={() => setFocusedLineId(l.id)}
                     onChange={(e) => {
-                      const nextReason = e.target.value as ReturnReason | ''
+                      const nextReason = e.target.value as ReturnReason
                       setFocusedLineId(l.id)
                       onChange(l.id, {
                         ...sel,
                         reason: nextReason,
-                        condition: nextReason ? conditionForReason(nextReason) : '',
+                        condition: conditionForReason(nextReason),
                       })
                     }}
                     className="rounded-lg border border-line bg-white px-2 py-1 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:bg-neutral-soft disabled:text-muted"
                   >
-                    <option value="">--</option>
                     {REASON_OPTIONS.map((r) => (
                       <option key={r} value={r}>
                         {RETURN_REASON_LABELS[r]}

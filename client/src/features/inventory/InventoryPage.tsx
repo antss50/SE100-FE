@@ -564,7 +564,8 @@ export function InventoryPage() {
                 <th className="py-4 px-4">MÃ SKU & BARCODE EAN</th>
                 <th className="py-4 px-4">THƯƠNG HIỆU / NHÓM</th>
                 <th className="py-4 px-4">QUY CÁCH</th>
-                <th className="py-4 px-4">TỒN KHO</th>
+                <th className="py-4 px-4">TỔNG TỒN</th>
+                <th className="py-4 px-4">SL TRƯNG BÀY</th>
                 <th className="py-4 px-6 text-right">
                   GIÁ NIÊM YẾT
                 </th>
@@ -646,7 +647,7 @@ export function InventoryPage() {
                       </p>
                     </td>
 
-                    {/* Column 5: Stock */}
+                    {/* Column 5: Total stock */}
                     <td className="py-4 px-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-bold text-[#221712]">
@@ -668,6 +669,8 @@ export function InventoryPage() {
                         )}
                       </div>
                     </td>
+
+                    <td className="py-4 px-4 font-bold text-[#221712]">{prod.displayQuantity ?? 0}</td>
 
                     {/* Column 5: Retail Price, VAT */}
                     <td className="py-4 px-6 text-right">
@@ -731,7 +734,7 @@ export function InventoryPage() {
               {products.length === 0 && (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={8}
                     className="py-12 text-center text-xs text-[#8a7062]"
                   >
                     Không tìm thấy sản phẩm nào khớp với bộ lọc hiện tại.

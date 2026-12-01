@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Boxes, Clock, Layers, ShieldAlert, Plus, PackageMinus, ClipboardCheck, Beaker, TriangleAlert, Lightbulb, RotateCcw } from 'lucide-react'
+import { ArrowLeftRight, Boxes, Clock, Layers, ShieldAlert, Plus, PackageMinus, ClipboardCheck, Beaker, TriangleAlert, Lightbulb, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCan } from '../../app/usePermission'
@@ -33,6 +33,7 @@ export function StockPage() {
   const canScheduleCheck = useCan('STOCK_ADJUST_APPROVE')
   const canDispose = useCan('STOCK_DISPOSAL_CREATE')
   const canImport = useCan('STOCK_IMPORT_CREATE')
+  const canTransfer = useCan('STOCK_TRANSFER_CREATE')
 
   const [tab, setTab] = useState<Tab>('ALL')
   const [keyword, setKeyword] = useState('')
@@ -131,7 +132,9 @@ export function StockPage() {
     },
     ...(canFull
       ? ([
-          { key: 'onhand', header: 'Tồn thực', align: 'right', render: (b) => formatNumber(b.onHandQty) },
+          { key: 'onhand', header: 'Tổng tồn', align: 'right', render: (b) => formatNumber(b.onHandQty) },
+          { key: 'warehouse', header: 'Trong kho', align: 'right', render: (b) => formatNumber(b.warehouseQty) },
+          { key: 'display', header: 'Trưng bày', align: 'right', render: (b) => formatNumber(b.displayQty) },
           {
             key: 'blocked',
             header: 'Cách ly',
@@ -204,6 +207,11 @@ export function StockPage() {
             {canDispose && (
               <Button variant="secondary" icon={<PackageMinus className="size-4" aria-hidden="true" />} onClick={() => navigate('/disposals/new')}>
                 Tạo phiếu xuất khác
+              </Button>
+            )}
+            {canTransfer && (
+              <Button variant="secondary" icon={<ArrowLeftRight className="size-4" aria-hidden="true" />} onClick={() => navigate('/transfers/new')}>
+                Điều chuyển kho / kệ
               </Button>
             )}
             {canImport && (

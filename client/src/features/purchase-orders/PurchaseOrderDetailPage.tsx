@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CheckCircle2, Lock, Pencil } from 'lucide-react'
+import { Ban, CheckCircle2, Lock, Pencil, Printer } from 'lucide-react'
 import { Fragment, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useCan } from '../../app/usePermission'
@@ -16,6 +16,7 @@ import { purchaseOrdersService } from '../../services/purchase-orders.service'
 import type { PurchaseOrderLine, PurchaseWarning } from '../../types/stock'
 import { getErrorMessage } from '../../utils/error'
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '../../utils/format'
+import { printDocument } from '../../utils/print-document'
 import { PurchaseOrderStatusBadge } from './PurchaseOrderStatusBadge'
 import { PurchaseWarningList, usePurchaseWarnings } from './PurchaseWarnings'
 
@@ -115,6 +116,16 @@ export function PurchaseOrderDetailPage() {
         actions={
           <>
             <PurchaseOrderStatusBadge status={order.status} />
+            <Button variant="secondary" icon={<Printer className="size-4" aria-hidden="true" />} onClick={() => {
+              if (!printDocument({
+                title: 'Phiếu nhập hàng', code: order.poCode,
+                details: [['Trạng thái', order.status === 'COMPLETED' ? 'Đã nhập kho' : order.status === 'DRAFT' ? 'Nháp' : 'Đã hủy'], ['Nhà cung cấp', `${order.supplierName} (${order.supplierCode})`], ['Hóa đơn NCC', order.supplierInvoiceNo], ['Người lập', order.createdByName], ['Ngày lập', formatDateTime(order.createdAt)], ['Ngày nhập kho', order.confirmedAt ? formatDateTime(order.confirmedAt) : '—']],
+                columns: ['Sản phẩm / SKU', 'Lô', 'NSX', 'HSD', 'SL', 'Giá nhập', 'Thành tiền'],
+                rows: order.lines.map((line) => [`${line.productName} / ${line.sku}`, line.lotCode, formatDate(line.mfgDate), formatDate(line.expDate), formatNumber(line.quantity), formatCurrency(line.unitCost), formatCurrency(line.lineTotal)]),
+                totals: [['Số sản phẩm', distinctProductCount], ['Tổng số lượng', formatNumber(order.totalQuantity)], ['Tổng tiền nhập', formatCurrency(order.totalAmount)]],
+                notes: [['Ghi chú', order.note]],
+              })) toast.error('Không in được phiếu. Vui lòng thử lại.')
+            }}>In phiếu</Button>
             {order.status === 'COMPLETED' && (
               <span className="inline-flex items-center gap-1 rounded-full bg-neutral-soft px-2.5 py-1 text-xs font-medium text-neutral">
                 <Lock className="size-3" aria-hidden="true" />

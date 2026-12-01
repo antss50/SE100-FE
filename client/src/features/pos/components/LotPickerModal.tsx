@@ -16,6 +16,7 @@ interface LotPickerModalProps {
 export function LotPickerModal({ productId, productName, onClose }: LotPickerModalProps) {
   const setBatch = usePosStore((s) => s.setBatch)
   const current = usePosStore((s) => s.items.find((i) => i.productId === productId)?.batchId ?? null)
+  const takeFromDisplay = usePosStore((s) => s.items.find((i) => i.productId === productId)?.takeFromDisplay ?? true)
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: queryKeys.pos.lots(productId),
     queryFn: () => ordersService.posLots(productId),
@@ -47,7 +48,7 @@ export function LotPickerModal({ productId, productName, onClose }: LotPickerMod
         <ErrorState message={getErrorMessage(error)} onRetry={() => void refetch()} />
       ) : (
         <ul className="space-y-2">
-          {data?.data.map((lot, index) => (
+          {data?.data.filter((lot) => (takeFromDisplay ? lot.displayQty : lot.warehouseQty) > 0).map((lot, index) => (
             <li key={lot.batchId}>
               <button
                 type="button"
@@ -61,7 +62,7 @@ export function LotPickerModal({ productId, productName, onClose }: LotPickerMod
                 <span className="flex items-center gap-2 text-xs">
                   {index === 0 && <StatusBadge tone="info">Lô FEFO</StatusBadge>}
                   {lot.nearExpiry && <StatusBadge tone="warning">Cận hạn</StatusBadge>}
-                  Tồn bán được {formatNumber(lot.sellableQty)}
+                  Khả dụng {formatNumber(takeFromDisplay ? lot.displayQty : lot.warehouseQty)}
                 </span>
               </button>
             </li>

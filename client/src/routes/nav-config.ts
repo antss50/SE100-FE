@@ -73,9 +73,10 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: ['STOCK_VIEW', 'STOCK_VIEW_AVAILABLE', 'STOCK_EXPIRY_VIEW'],
         uc: 'STK-02, STK-03',
       },
+      { to: '/transfers', label: 'Điều chuyển kho & kệ', icon: ArrowLeftRight, permission: 'STOCK_TRANSFER_VIEW', uc: 'STK-TRANSFER' },
       {
         to: '/inventory-checks',
-        label: 'Kiểm kê kho',
+        label: 'Kiểm kê hàng hóa',
         icon: ClipboardCheck,
         permission: 'STOCK_CHECK_VIEW',
         uc: 'STK-04, STK-05',

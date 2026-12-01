@@ -1,5 +1,5 @@
 import type { DisposalDetail, InventoryCheckDetail } from '../types/inventory'
-import type { Batch, PurchaseOrderDetail, StockMovement } from '../types/stock'
+import type { Batch, PurchaseOrderDetail, StockMovement, StockTransfer, StockTransferLine } from '../types/stock'
 import type { Supplier } from '../types/suppliers'
 import type {
   BrandItem,
@@ -21,6 +21,7 @@ import { SEED_SYSTEM_SETTINGS, seedStock } from './seed/stock'
 import { seedSuppliers } from './seed/suppliers'
 import { addDays, toDateOnly } from './time'
 import { seedPermissions, seedRoles, type MockPermission, type MockRole } from './seed/rbac'
+import { DEFAULT_ROLE_PERMISSIONS } from '../domain/permissions'
 import { SEED_PASSWORD, SEED_USERS, type MockUser } from './seed/users'
 
 /** Phiên đăng nhập trong mock (tương ứng REFRESH_TOKENS). */
@@ -62,6 +63,7 @@ export interface MockTables {
   /** Phiếu nhập kho kèm dòng chi tiết (PURCHASE_ORDERS + PURCHASE_ORDER_DETAILS). */
   purchaseOrders: PurchaseOrderDetail[]
   batches: Batch[]
+  stockTransfers: StockTransfer[]
   inventoryChecks: InventoryCheckDetail[]
   disposals: DisposalDetail[]
   /** Thẻ kho (STOCK_MOVEMENTS): mọi thay đổi tồn đều có một dòng ở đây (luật 28). */
@@ -78,9 +80,10 @@ export type TableName = keyof MockTables
 
 /**
  * Phiên bản cấu trúc seed. Đổi cấu trúc bảng hoặc dữ liệu seed thì tăng số này
- * (CLAUDE.md mục 5.2) để trình duyệt bỏ dữ liệu cũ.
+ * để trình duyệt bỏ dữ liệu cũ. Quyền mới được đồng bộ riêng trong ensureSeeded
+ * để không xóa các chỉnh sửa vai trò hiện có.
  */
-export const MOCK_DB_VERSION = 8
+export const MOCK_DB_VERSION = 10
 const KEY_PREFIX = 'se100_mock_'
 const keyOf = (table: string) => `${KEY_PREFIX}${table}_v${MOCK_DB_VERSION}`
 const META_KEY = keyOf('meta')
@@ -121,6 +124,7 @@ export function buildSeed(now: Date = new Date()): MockTables {
     suppliers,
     purchaseOrders: stock.purchaseOrders,
     batches: stock.batches,
+    stockTransfers: [],
     inventoryChecks: stock.inventoryChecks,
     disposals: stock.disposals,
     stockMovements: stock.stockMovements,
@@ -135,6 +139,35 @@ export function buildSeed(now: Date = new Date()): MockTables {
     if (ago !== undefined) c.joinedAt = toDateOnly(addDays(today, -ago))
   }
   seedSales(new MockTransaction(tables), today)
+  // Hàng mẫu trên kệ sau các giao dịch mẫu; tổng tồn và thẻ kho giữ nguyên.
+  const seedTransferLines: StockTransferLine[] = []
+  for (const batch of tables.batches) {
+    if (batch.onHandQty > 3 && batch.expDate >= toDateOnly(today) && !batch.lockedByCheckId) {
+      const quantity = Math.floor(batch.onHandQty / 4)
+      batch.warehouseQty = batch.onHandQty - quantity
+      const product = tables.products.find((p) => p.id === batch.productId)
+      seedTransferLines.push({
+        batchId: batch.id, productId: batch.productId,
+        sku: product?.sku ?? '', productName: product?.productName ?? '', lotCode: batch.lotCode,
+        expDate: batch.expDate, quantity, warehouseBefore: batch.onHandQty, warehouseAfter: batch.warehouseQty,
+        displayBefore: 0, displayAfter: quantity,
+      })
+    }
+  }
+  if (seedTransferLines.length > 0) {
+    tables.stockTransfers.push({
+      id: 1,
+      transferCode: `DC${toDateOnly(today).replaceAll('-', '')}-001`,
+      direction: 'WAREHOUSE_TO_DISPLAY',
+      lines: seedTransferLines,
+      lineCount: seedTransferLines.length,
+      productCount: new Set(seedTransferLines.map((line) => line.productId)).size,
+      totalQuantity: seedTransferLines.reduce((sum, line) => sum + line.quantity, 0),
+      note: 'Điều chuyển hàng mẫu ra kệ trưng bày',
+      createdAt: today.toISOString(),
+      createdByName: 'Nhân viên kho (dữ liệu mẫu)',
+    })
+  }
   return tables
 }
 
@@ -151,9 +184,26 @@ function writeAll(tables: Partial<MockTables>): void {
 }
 
 function ensureSeeded(): void {
-  if (localStorage.getItem(META_KEY) !== null) return
-  writeAll(buildSeed())
-  localStorage.setItem(META_KEY, JSON.stringify({ seededAt: new Date().toISOString() }))
+  if (localStorage.getItem(META_KEY) === null) {
+    writeAll(buildSeed())
+    localStorage.setItem(META_KEY, JSON.stringify({ seededAt: new Date().toISOString() }))
+    return
+  }
+
+  // Thêm mã quyền mới vào dữ liệu mock đã lưu, giữ các quyền vai trò đã chỉnh tay.
+  const permissions = readRaw<MockPermission[]>(keyOf('permissions')) ?? []
+  const existingCodes = new Set(permissions.map((permission) => permission.permissionCode))
+  const missing = seedPermissions().filter((permission) => !existingCodes.has(permission.permissionCode))
+  if (missing.length === 0) return
+
+  let nextId = Math.max(0, ...permissions.map((permission) => permission.id))
+  const added = missing.map((permission) => ({ ...permission, id: ++nextId }))
+  const roles = readRaw<MockRole[]>(keyOf('roles')) ?? []
+  for (const role of roles) {
+    const defaults = DEFAULT_ROLE_PERMISSIONS[role.roleCode]
+    role.permissionIds.push(...added.filter((permission) => defaults.includes(permission.permissionCode)).map((permission) => permission.id))
+  }
+  writeAll({ permissions: [...permissions, ...added], roles })
 }
 
 /** Xóa toàn bộ dữ liệu mock (mọi phiên bản) rồi seed lại. */

@@ -12,7 +12,7 @@ interface ProductSearchPanelProps {
   searchRef: RefObject<HTMLInputElement | null>
   scanRef: RefObject<HTMLInputElement | null>
   disabled: boolean
-  onAdd: (product: PosProduct) => void
+  onAdd: (product: PosProduct) => Promise<boolean>
 }
 
 /**
@@ -64,7 +64,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
     if (!code) return
     const success = await scanProduct(code, (product) => {
       setSelectedProductId(product.id)
-      onAdd(product)
+      return onAdd(product)
     })
     if (success) {
       setScan('')
@@ -168,6 +168,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                 </th>
                 <th className="px-2 py-2 font-semibold">Lô FEFO</th>
                 <th className="px-2 py-2 text-right font-semibold">Tồn</th>
+                <th className="px-2 py-2 text-right font-semibold">Trưng bày</th>
                 <th className="px-2 py-2 font-semibold">HSD</th>
               </tr>
             </thead>
@@ -187,7 +188,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                     onClick={() => {
                       if (!disabled) {
                         setSelectedProductId(p.id)
-                        onAdd(p)
+                        void onAdd(p)
                       }
                     }}
                     onFocus={() => setSelectedProductId(p.id)}
@@ -199,7 +200,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                         onClick={(e) => {
                           e.stopPropagation()
                           setSelectedProductId(p.id)
-                          onAdd(p)
+                          void onAdd(p)
                         }}
                         className={`text-left font-semibold hover:text-accent disabled:opacity-50 ${isSelected ? 'text-accent font-bold' : 'text-ink'
                           }`}
@@ -221,6 +222,9 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                     <td className="px-2 py-2.5 text-right font-medium">
                       {formatNumber(p.sellableQty)}
                     </td>
+                    <td className={`px-2 py-2.5 text-right font-medium ${p.displayQty === 0 ? 'text-danger' : ''}`}>
+                      {formatNumber(p.displayQty)}
+                    </td>
                     <td className="px-2 py-2.5 text-xs">
                       <div className="flex items-center gap-1.5">
                         <span>{formatDate(p.firstLotExpDate)}</span>
@@ -234,7 +238,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
               })}
               {products.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-muted">
+                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted">
                     <p>Không có sản phẩm bán được phù hợp.</p>
                     {hasActiveFilters && (
                       <button

@@ -11,6 +11,7 @@ export interface ConfirmDialogProps {
   /** `danger` cho thao tác không đảo ngược được (từ chối, khóa…). */
   tone?: 'primary' | 'danger'
   loading?: boolean
+  confirmDisabled?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
@@ -24,6 +25,7 @@ export function ConfirmDialog({
   cancelLabel = 'Hủy',
   tone = 'primary',
   loading = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -39,7 +41,7 @@ export function ConfirmDialog({
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button variant={tone} onClick={onConfirm} loading={loading}>
+          <Button variant={tone} onClick={onConfirm} loading={loading} disabled={confirmDisabled}>
             {confirmLabel}
           </Button>
         </>

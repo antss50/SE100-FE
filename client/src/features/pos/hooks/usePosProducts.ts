@@ -20,7 +20,7 @@ export interface UsePosProductsReturn {
   // Search & Barcode Scan
   keyword: string
   setKeyword: (value: string) => void
-  scanProduct: (code: string, onAdd: (product: PosProduct) => void) => Promise<boolean>
+  scanProduct: (code: string, onAdd: (product: PosProduct) => Promise<boolean>) => Promise<boolean>
 
   // Filters State & Setters
   categoryCode: string
@@ -94,7 +94,7 @@ export function usePosProducts(pageSize = 24): UsePosProductsReturn {
   })
 
   // Quét barcode / nhập SKU trực tiếp
-  const scanProduct = useCallback(async (code: string, onAdd: (product: PosProduct) => void): Promise<boolean> => {
+  const scanProduct = useCallback(async (code: string, onAdd: (product: PosProduct) => Promise<boolean>): Promise<boolean> => {
     const trimmed = code.trim()
     if (!trimmed) return false
     try {
@@ -104,8 +104,7 @@ export function usePosProducts(pageSize = 24): UsePosProductsReturn {
         toast.error(`Không có hàng bán được với mã ${trimmed}`)
         return false
       }
-      onAdd(product)
-      return true
+      return await onAdd(product)
     } catch (e) {
       toast.error(getErrorMessage(e))
       return false

@@ -3,6 +3,7 @@
 export type InventoryCheckType = 'WAREHOUSE' | 'DISPLAY'
 
 export type InventoryCheckStatus =
+  | 'SCHEDULED'
   | 'IN_PROGRESS'
   | 'COMPLETED'
   | 'WAITING_APPROVAL'
@@ -33,11 +34,20 @@ export interface InventoryCheckLine {
   /** `countedQty − snapshotQty`; NULL đến khi hoàn tất. */
   differenceQty: number | null
   note?: string | null
+  /** Phân bổ chênh lệch kiểm kê kệ theo lô, xác minh trước khi duyệt. */
+  verifiedLots?: { batchId: number; lotCode?: string; quantityChange: number }[]
 }
 
 export interface InventoryCheck {
   id: number
   checkCode: string
+  /** Lịch có thể được dùng lại khi phiếu kiểm kê trước đó bị hủy. */
+  recordType?: 'SCHEDULE' | 'CHECK'
+  scheduleId?: number | null
+  scheduleCode?: string | null
+  linkedCheckId?: number | null
+  batchIds?: number[]
+  productIds?: number[]
   checkType: InventoryCheckType
   scheduledAt?: string | null
   assignedTo?: number | null
@@ -52,6 +62,7 @@ export interface InventoryCheck {
   approvedByName?: string | null
   approvedAt?: string | null
   rejectReason?: string | null
+  cancelReason?: string | null
   lineCount: number
   /** Số dòng có chênh lệch (chỉ có nghĩa sau khi hoàn tất). */
   differenceLineCount: number
@@ -69,15 +80,18 @@ export interface InventoryCheckCreateInput {
   assignedTo: number
   scopeNote?: string
   batchIds: number[]
+  productIds?: number[]
 }
 
 export interface InventoryCheckCountInput {
-  lines: { lineId: number; countedQty: number | null; note?: string }[]
+  lines: { lineId: number; countedQty: number | null; note?: string; verifiedLots?: { batchId: number; quantityChange: number }[] }[]
 }
 
 export interface GetInventoryChecksParams {
+  recordType?: 'SCHEDULE' | 'CHECK'
   keyword?: string
   status?: InventoryCheckStatus | 'ALL'
+  checkType?: InventoryCheckType | 'ALL'
   page?: number
   pageSize?: number
 }
@@ -90,6 +104,8 @@ export type DisposalReasonCode =
   | 'DAMAGED'
   | 'RECALL'
   | 'RETURN_DEFECT'
+  | 'RETURN_WRONG_PRODUCT'
+  | 'RETURN_RECALL'
   | 'TESTER_USE'
 
 export type DisposalStatus = 'WAITING_APPROVAL' | 'APPROVED' | 'REJECTED'

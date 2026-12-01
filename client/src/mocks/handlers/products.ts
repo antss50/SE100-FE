@@ -65,8 +65,14 @@ function withNames(db: MockTransaction, p: ProductItem): ProductItem {
   const cat = db.read('categories').find((c) => c.categoryCode === p.categoryCode)
   const brand = db.read('brands').find((b) => b.brandCode === p.brandCode)
   const images = normalizeProductImages(p.images, p.imageUrl)
+  const batches = db.read('batches').filter((b) => b.productId === p.id)
+  const quantity = batches.reduce((n, b) => n + b.onHandQty, 0)
+  const warehouseQuantity = batches.reduce((n, b) => n + b.warehouseQty, 0)
   return {
     ...p,
+    currentStock: quantity,
+    warehouseQuantity,
+    displayQuantity: quantity - warehouseQuantity,
     // Dữ liệu đã có trước khi thêm trường này được đọc như cấu hình 60 ngày.
     expiryWarningDays: p.expiryWarningDays ?? 60,
     categoryName: cat?.categoryName ?? p.categoryCode,

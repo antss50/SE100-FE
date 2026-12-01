@@ -10,6 +10,7 @@ interface OrderTimeFilterProps {
   value: TimeFilterState
   onChange: (next: TimeFilterState) => void
   onReset: () => void
+  ariaLabel?: string
 }
 
 const QUARTER_OPTIONS = [
@@ -24,7 +25,7 @@ const MONTH_OPTIONS = Array.from({ length: 12 }, (_, idx) => ({
   label: `Tháng ${idx + 1}`,
 }))
 
-export function OrderTimeFilter({ value, onChange, onReset }: OrderTimeFilterProps) {
+export function OrderTimeFilter({ value, onChange, onReset, ariaLabel = 'Lọc theo thời gian' }: OrderTimeFilterProps) {
   const selectClass =
     'rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15'
   const years = getSelectableYears()
@@ -32,7 +33,7 @@ export function OrderTimeFilter({ value, onChange, onReset }: OrderTimeFilterPro
   const update = (patch: Partial<TimeFilterState>) => onChange({ ...value, ...patch })
 
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc doanh thu theo thời gian">
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={ariaLabel}>
       <label className="inline-flex items-center gap-1.5">
         <Calendar className="size-4 text-muted" aria-hidden="true" />
         <span className="sr-only">Kiểu lọc thời gian</span>

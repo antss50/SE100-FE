@@ -63,7 +63,7 @@ export function StockTab({ controller }: { controller: ReportRangeController }) 
 
   return (
     <div className="space-y-5">
-      <ReportFilters controller={controller} onExport={exportCsv} exportDisabled={!report} />
+      <ReportFilters controller={controller} onExport={exportCsv} exportDisabled={!report} printDisabled={!report || query.isFetching || query.isError} />
       <p className="text-xs text-muted">Tồn kho và hạn dùng tính tại thời điểm xem; khoảng ngày chỉ dùng cho giá trị hàng hủy.</p>
       {query.isLoading && <LoadingState />}
       {query.isError && <ErrorState message={getErrorMessage(query.error)} onRetry={() => void query.refetch()} />}

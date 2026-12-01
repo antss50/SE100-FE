@@ -8,7 +8,7 @@ import type { MockUser } from '../seed/users'
 import { currentShiftOf, completeSale, exchangeCreditOf, nextOrderCode } from '../sales-complete'
 import { isPosSellable, priceCart, sellableBatches, sellableTotal } from '../sales-engine'
 import { amountDueOf, toOrderListItem, toReturnListItem } from '../sales-views'
-import { todayOf } from '../stock-ledger'
+import { displayAvailable, todayOf, warehouseAvailable } from '../stock-ledger'
 import { toIsoLocal } from '../time'
 
 const cartSchema = z.object({
@@ -18,6 +18,7 @@ const cartSchema = z.object({
         productId: z.number().int(),
         quantity: z.number().int().positive('Số lượng phải lớn hơn 0'),
         batchId: z.number().int().nullish(),
+        takeFromDisplay: z.boolean().optional(),
       })
     )
     .default([]),
@@ -69,6 +70,8 @@ function toPosProduct(db: MockTransaction, productId: number, now: Date): PosPro
     categoryName: p.categoryName ?? cat?.categoryName ?? null,
     retailPrice: p.retailPrice,
     sellableQty: total,
+    warehouseQty: lots.reduce((n, b) => n + warehouseAvailable(b), 0),
+    displayQty: lots.reduce((n, b) => n + displayAvailable(b), 0),
     firstLotCode: lots[0]?.lotCode ?? null,
     firstLotExpDate: lots[0]?.expDate ?? null,
     nearExpiry: lots[0] ? expiryStatusForProduct(lots[0].expDate, today, p) === 'NEAR_EXPIRY' : false,
@@ -98,7 +101,7 @@ export function saveDraft(
     throw new MockHttpError(409, 'POS_DRAFT_NOT_FOUND', 'Đơn nháp không còn tồn tại hoặc đã được xử lý')
   }
   const cart: CartInput & { amountReceived?: number | null } = {
-    items: input.items.map((i) => ({ productId: i.productId, quantity: i.quantity, batchId: i.batchId ?? null })),
+    items: input.items.map((i) => ({ productId: i.productId, quantity: i.quantity, batchId: i.batchId ?? null, takeFromDisplay: i.takeFromDisplay })),
     customerId: input.customerId,
     voucherCode: input.voucherCode,
     pointsRequested: input.pointsRequested,
@@ -202,6 +205,8 @@ export const orderRoutes: MockRoute[] = [
         lotCode: b.lotCode,
         expDate: b.expDate,
         sellableQty: sellableQty(b, today),
+        warehouseQty: warehouseAvailable(b),
+        displayQty: displayAvailable(b),
         nearExpiry: expiryStatusForProduct(b.expDate, today, product) === 'NEAR_EXPIRY',
       }))
       return ok(lots, 'Lấy danh sách lô bán được thành công')

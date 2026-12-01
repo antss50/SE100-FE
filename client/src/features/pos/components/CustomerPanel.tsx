@@ -25,6 +25,7 @@ export function CustomerPanel({ phoneRef, quote, disabled }: CustomerPanelProps)
   const setCustomer = usePosStore((s) => s.setCustomer)
   const setPoints = usePosStore((s) => s.setPoints)
   const [phone, setPhone] = useState('')
+  const [phoneError, setPhoneError] = useState('')
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
 
@@ -126,9 +127,16 @@ export function CustomerPanel({ phoneRef, quote, disabled }: CustomerPanelProps)
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (phone.trim()) search.mutate(phone)
+            const normalizedPhone = phone.replace(/\s+/g, '')
+            if (!normalizedPhone) return
+            if (!/^[0-9]{10,11}$/.test(normalizedPhone)) {
+              setPhoneError('Số điện thoại không hợp lệ (10–11 số)')
+              return
+            }
+            setPhoneError('')
+            search.mutate(normalizedPhone)
           }}
-          className="flex gap-2"
+          className="flex flex-wrap gap-2"
         >
           <label className="relative flex-1">
             <span className="sr-only">Số điện thoại khách hàng</span>
@@ -137,8 +145,13 @@ export function CustomerPanel({ phoneRef, quote, disabled }: CustomerPanelProps)
               ref={phoneRef}
               value={phone}
               disabled={disabled}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => {
+                setPhone(e.target.value)
+                setPhoneError('')
+              }}
               inputMode="tel"
+              aria-invalid={Boolean(phoneError)}
+              aria-describedby={phoneError ? 'pos-customer-phone-error' : undefined}
               placeholder="SĐT khách hàng, bỏ trống = khách vãng lai"
               className="w-full rounded-xl border border-line bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:bg-neutral-soft"
             />
@@ -146,6 +159,11 @@ export function CustomerPanel({ phoneRef, quote, disabled }: CustomerPanelProps)
           <Button type="submit" variant="secondary" loading={search.isPending} disabled={disabled}>
             Tìm
           </Button>
+          {phoneError && (
+            <p id="pos-customer-phone-error" role="alert" className="w-full text-xs text-danger">
+              {phoneError}
+            </p>
+          )}
         </form>
       )}
 

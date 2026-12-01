@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useCan } from '../../../app/usePermission'
 import { Button } from '../../../components/ui'
 import { PAYMENT_METHOD_LABELS, type OrderQuote, type PaymentMethod } from '../../../types/pos'
-import { formatCurrency, roundVnd1000 } from '../../../utils/format'
+import { formatCurrency, settlementAmount } from '../../../utils/format'
 import { usePosStore } from '../pos-store'
 
 const METHOD_ICONS: Record<PaymentMethod, typeof Banknote> = { CASH: Banknote, BANK_TRANSFER: Landmark, CARD: CreditCard }
@@ -22,8 +22,8 @@ interface PaymentPanelProps {
 /**
  * POS-03: tổng tiền, voucher, phương thức thanh toán (1 phương thức/đơn, luật 38),
  * chặn hoàn tất khi tiền mặt thiếu (luật 39).
- * - Làm tròn tiền khi áp mã giảm giá (>= 500đ => 1000đ, < 500đ => 0đ)
- * - Stick cố định "Tổng tiền phải trả", "Tiền khách đưa / thiếu / thừa" khi cuộn trang
+ * - Chỉ làm tròn tiền phải trả khi thanh toán tiền mặt.
+ * - Cố định phương thức thanh toán, tổng tiền và tiền khách đưa / thiếu / thừa khi cuộn trang.
  */
 export function PaymentPanel({ quote, quoting, disabled, completing, savingDraft, onComplete, onSaveDraft, onReturn }: PaymentPanelProps) {
   const canVoucher = useCan('PROMOTION_APPLY_VOUCHER')
@@ -37,14 +37,11 @@ export function PaymentPanel({ quote, quoting, disabled, completing, savingDraft
   const exchangeReturnId = usePosStore((s) => s.exchangeReturnId)
   const [voucherInput, setVoucherInput] = useState(voucherCode)
 
-  // Làm tròn số tiền khi áp mã giảm giá: >= 500đ => 1000đ, < 500đ => 0đ
-  const hasDiscount = Boolean(voucherCode.trim() || (quote?.orderDiscountAmount ?? 0) > 0 || (quote?.discountAmount ?? 0) > 0)
   const rawDue = quote?.amountDue ?? 0
-  const due = hasDiscount ? roundVnd1000(rawDue) : rawDue
-  const displayOrderDiscount =
-    hasDiscount && (quote?.orderDiscountAmount ?? 0) > 0
-      ? roundVnd1000(quote?.orderDiscountAmount ?? 0)
-      : (quote?.orderDiscountAmount ?? 0)
+  const due = settlementAmount(rawDue, method)
+  const roundingAdjustment = due - rawDue
+  const goodsTotal = quote?.lines.reduce((sum, line) => sum + line.lineTotal, 0) ?? 0
+  const displayOrderDiscount = quote?.orderDiscountAmount ?? 0
 
   const receivedNumber = Number(received) || 0
   const cashShort = method === 'CASH' && receivedNumber < due
@@ -117,39 +114,19 @@ export function PaymentPanel({ quote, quoting, disabled, completing, savingDraft
 
       {/* Chi tiết tính tiền */}
       <div className="space-y-1.5">
-        {row('Tổng tiền hàng', quote?.subtotalAmount ?? 0)}
+        {row('Giá niêm yết', quote?.subtotalAmount ?? 0)}
         {row('Giảm khuyến mãi dòng hàng', quote?.lineDiscountAmount ?? 0, 'discount')}
         {row('Giảm hạng thẻ', quote?.tierDiscountAmount ?? 0, 'discount')}
         {row('Giảm hóa đơn', displayOrderDiscount, 'discount')}
         {row('Dùng điểm thành viên', quote?.pointsDiscountAmount ?? 0, 'discount')}
+        <div className="border-t border-line pt-2">{row('Tổng tiền hàng', goodsTotal)}</div>
         {exchangeReturnId !== null && row('Trừ giá trị hàng đổi', quote?.exchangeCreditAmount ?? 0, 'discount')}
+        {roundingAdjustment !== 0 && row('Điều chỉnh làm tròn tiền mặt', roundingAdjustment)}
         <p className="text-xs text-muted">Đã gồm VAT {formatCurrency(quote?.taxAmount ?? 0)}</p>
       </div>
 
-      {/* Chọn phương thức thanh toán */}
-      <div role="radiogroup" aria-label="Phương thức thanh toán" className="grid grid-cols-3 gap-2">
-        {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => {
-          const Icon = METHOD_ICONS[m]
-          return (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={method === m}
-              disabled={disabled}
-              onClick={() => setPayment(m)}
-              className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold cursor-pointer transition ${
-                method === m ? 'border-accent bg-accent text-white shadow-2xs' : 'border-line bg-white text-ink-soft hover:bg-card'
-              }`}
-            >
-              <Icon className="size-4" aria-hidden="true" />
-              {PAYMENT_METHOD_LABELS[m]}
-            </button>
-          )
-        })}
-      </div>
-
       {/* VÙNG CỐ ĐỊNH KHI CUỘN (GÓC DƯỚI PHẢI):
+          - Phương thức thanh toán
           - Tổng tiền phải trả
           - Tiền khách đưa / Số tiền còn thiếu/thừa (đối với tiền mặt)
           - Nút hoàn tất hóa đơn & thao tác phụ
@@ -158,10 +135,35 @@ export function PaymentPanel({ quote, quoting, disabled, completing, savingDraft
         className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 space-y-3 rounded-b-2xl border-t border-line bg-white/98 p-4 shadow-[0_-8px_20px_rgba(0,0,0,0.08)] backdrop-blur-xs"
         aria-label="Khu vực chốt thanh toán cố định"
       >
+        <div role="radiogroup" aria-label="Phương thức thanh toán" className="grid grid-cols-3 gap-2">
+          {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => {
+            const Icon = METHOD_ICONS[m]
+            return (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={method === m}
+                disabled={disabled}
+                onClick={() => setPayment(m)}
+                className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold cursor-pointer transition ${
+                  method === m ? 'border-accent bg-accent text-white shadow-2xs' : 'border-line bg-white text-ink-soft hover:bg-card'
+                }`}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {PAYMENT_METHOD_LABELS[m]}
+              </button>
+            )
+          })}
+        </div>
+
         <div className="rounded-xl bg-accent-soft p-3.5 text-center">
           <p className="text-xs font-semibold uppercase tracking-wider text-accent">Tổng tiền phải trả</p>
           <p className="mt-0.5 text-2xl sm:text-3xl font-extrabold text-accent" aria-live="polite">
             {formatCurrency(due)}
+          </p>
+          <p className="mt-0.5 text-xs text-accent">
+            {method === 'CASH' ? 'Tiền mặt · làm tròn đến 1.000 đ' : `${PAYMENT_METHOD_LABELS[method]} · không làm tròn`}
           </p>
           {quote && quote.pointsToEarn > 0 && (
             <p className="mt-0.5 text-xs text-muted">Tích {quote.pointsToEarn} điểm khi hoàn tất</p>

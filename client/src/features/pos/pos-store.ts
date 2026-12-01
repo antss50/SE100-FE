@@ -16,9 +16,10 @@ interface PosState {
   /** Id sản phẩm đang được chọn/focus (ở cả danh sách và giỏ hàng). */
   selectedProductId: number | null
   setSelectedProductId: (productId: number | null) => void
-  addProduct: (productId: number, name: string, quantity?: number) => void
+  addProduct: (productId: number, name: string, quantity?: number, takeFromDisplay?: boolean) => void
   setQuantity: (productId: number, quantity: number) => void
   setBatch: (productId: number, batchId: number | null) => void
+  setTakeFromDisplay: (productId: number, value: boolean) => void
   removeProduct: (productId: number) => void
   setCustomer: (customerId: number | null) => void
   setVoucher: (code: string) => void
@@ -47,12 +48,12 @@ const INITIAL = {
 export const usePosStore = create<PosState>((set) => ({
   ...INITIAL,
   setSelectedProductId: (selectedProductId) => set({ selectedProductId }),
-  addProduct: (productId, name, quantity = 1) =>
+  addProduct: (productId, name, quantity = 1, takeFromDisplay = true) =>
     set((s) => {
       const existing = s.items.find((i) => i.productId === productId)
       const updatedItem = existing
         ? { ...existing, quantity: existing.quantity + quantity }
-        : { productId, quantity, batchId: null }
+        : { productId, quantity, batchId: null, takeFromDisplay }
       const remaining = s.items.filter((i) => i.productId !== productId)
       return {
         selectedProductId: productId,
@@ -65,6 +66,7 @@ export const usePosStore = create<PosState>((set) => ({
       items: quantity <= 0 ? s.items.filter((i) => i.productId !== productId) : s.items.map((i) => (i.productId === productId ? { ...i, quantity } : i)),
     })),
   setBatch: (productId, batchId) => set((s) => ({ items: s.items.map((i) => (i.productId === productId ? { ...i, batchId } : i)) })),
+  setTakeFromDisplay: (productId, takeFromDisplay) => set((s) => ({ items: s.items.map((i) => (i.productId === productId ? { ...i, takeFromDisplay, batchId: null } : i)) })),
   removeProduct: (productId) =>
     set((s) => ({
       items: s.items.filter((i) => i.productId !== productId),
@@ -79,7 +81,7 @@ export const usePosStore = create<PosState>((set) => ({
     set({
       ...INITIAL,
       names,
-      items: cart.items,
+      items: cart.items.map((item) => ({ ...item, takeFromDisplay: item.takeFromDisplay ?? true })),
       customerId: cart.customerId,
       voucherCode: cart.voucherCode ?? '',
       pointsRequested: cart.pointsRequested,

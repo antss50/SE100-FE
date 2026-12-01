@@ -27,9 +27,12 @@ export function findBatchByLot(db: MockTransaction, productId: number, lotCode: 
   return db.read('batches').find((b) => b.productId === productId && b.lotCode.toLowerCase() === lotCode.toLowerCase())
 }
 
+export const warehouseAvailable = (batch: Batch): number => Math.max(0, batch.warehouseQty - batch.blockedQty)
+export const displayAvailable = (batch: Batch): number => Math.max(0, batch.onHandQty - batch.warehouseQty - Math.max(0, batch.blockedQty - batch.warehouseQty))
+
 /** Lô đang bị khóa kiểm kho thì không nhập/xuất/bán thêm (errorCode `STK_BATCH_LOCKED`). */
-export function assertBatchNotLocked(batch: Batch): void {
-  if (batch.lockedByCheckId) {
+export function assertBatchNotLocked(batch: Batch, location: 'WAREHOUSE' | 'DISPLAY' | 'MIXED' = 'MIXED'): void {
+  if ((location !== 'DISPLAY' && batch.lockedByCheckId) || (location !== 'WAREHOUSE' && batch.displayLockedByCheckId)) {
     throw new MockHttpError(409, 'STK_BATCH_LOCKED', `Lô ${batch.lotCode} đang bị khóa để kiểm kho`)
   }
 }
@@ -38,6 +41,8 @@ export interface StockChange {
   batch: Batch
   /** Có dấu: nhập/trả (+), bán/hủy (−), kiểm kho (±). Khác 0. */
   change: number
+  /** Mặc định biến động tại kho; bán hàng có thể xuất từ kệ. */
+  location?: 'WAREHOUSE' | 'DISPLAY' | 'MIXED'
   referenceType: StockReferenceType
   referenceId: number
   reason?: string
@@ -51,10 +56,24 @@ export interface StockChange {
  */
 export function applyStockChange(db: MockTransaction, input: StockChange): StockMovement {
   const { batch, change } = input
+  if (input.referenceType !== 'CHECK_ADJUST') assertBatchNotLocked(batch, input.location)
   if (!Number.isInteger(change) || change === 0) {
     throw new MockHttpError(422, 'STK_QUANTITY_INVALID', 'Số lượng biến động phải là số nguyên khác 0')
   }
   const next = batch.onHandQty + change
+  if (change < 0 && input.location === 'WAREHOUSE' && -change > warehouseAvailable(batch)) {
+    throw new MockHttpError(422, 'STK_LOCATION_INSUFFICIENT', `Lô ${batch.lotCode} không đủ hàng khả dụng trong kho`)
+  }
+  if (change < 0 && input.location === 'DISPLAY' && -change > displayAvailable(batch)) {
+    throw new MockHttpError(422, 'STK_LOCATION_INSUFFICIENT', `Lô ${batch.lotCode} không đủ hàng khả dụng trên kệ`)
+  }
+  const warehouseChange = input.location === 'DISPLAY' ? 0
+    : input.location === 'MIXED' && change < 0 ? -Math.min(-change, Math.max(0, batch.warehouseQty - batch.blockedQty))
+    : change
+  const warehouseNext = batch.warehouseQty + warehouseChange
+  if (warehouseNext < 0 || warehouseNext > next) {
+    throw new MockHttpError(422, 'STK_LOCATION_INSUFFICIENT', `Lô ${batch.lotCode} không đủ hàng tại ${input.location === 'DISPLAY' ? 'kệ trưng bày' : 'kho'}`)
+  }
   if (next < 0) {
     throw new MockHttpError(422, 'STK_INSUFFICIENT_STOCK', `Lô ${batch.lotCode} không đủ tồn (còn ${batch.onHandQty})`)
   }
@@ -66,6 +85,7 @@ export function applyStockChange(db: MockTransaction, input: StockChange): Stock
     )
   }
   batch.onHandQty = next
+  batch.warehouseQty = warehouseNext
   db.touch('batches')
   const movements = db.read('stockMovements')
   const movement: StockMovement = {
@@ -127,5 +147,7 @@ export function referenceCodeOf(db: MockTransaction, movement: StockMovement): s
       return db.read('orders').find((o) => o.id === id)?.orderCode ?? `HD#${id}`
     case 'RETURN':
       return db.read('returns').find((r) => r.id === id)?.returnCode ?? `TH#${id}`
+    case 'TRANSFER':
+      return db.read('stockTransfers').find((t) => t.id === id)?.transferCode ?? `DC#${id}`
   }
 }

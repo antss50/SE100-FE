@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useUiStore } from '../../app/store'
+import { useCan } from '../../app/usePermission'
 import { Button, ErrorState, LoadingState, PageHeader, toast } from '../../components/ui'
 import { FieldShell } from '../../components/ui/Input'
 import { queryKeys } from '../../lib/query-keys'
 import { ordersService } from '../../services/orders.service'
 import { returnsService } from '../../services/returns.service'
+import { shiftsService } from '../../services/shifts.service'
 import {
   type ItemCondition,
   type RefundMethod,
@@ -30,8 +33,10 @@ export function ReturnCreatePage() {
   const orderId = Number(params.get('orderId')) || null
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const canOpenShift = useCan('POS_SHIFT_OPEN')
+  const openShiftModal = useUiStore((s) => s.openShiftModal)
   const startExchange = usePosStore((s) => s.startExchange)
-  const [lookup, setLookup] = useState('')
+  const [lookup, setLookup] = useState(() => params.get('orderCode') ?? '')
   const [refund, setRefund] = useState<RefundMethod>('CASH')
   const [note, setNote] = useState('')
   const [selection, setSelection] = useState<Record<number, ReturnSelection>>({})
@@ -46,6 +51,14 @@ export function ReturnCreatePage() {
     queryFn: () => returnsService.returnable(orderId as number),
     enabled: orderId !== null,
   })
+  const shiftQuery = useQuery({ queryKey: queryKeys.shifts.current, queryFn: () => shiftsService.getCurrentShift() })
+  const noShift = shiftQuery.isSuccess && !shiftQuery.data.data.shift
+
+  useEffect(() => {
+    if (orderId !== null || !orders.data) return
+    const exactOrder = orders.data.data.items.find((o) => o.orderCode.toLowerCase() === lookup.trim().toLowerCase())
+    if (exactOrder) setParams({ orderId: String(exactOrder.id) }, { replace: true })
+  }, [lookup, orderId, orders.data, setParams])
 
   const selectedRows = useMemo(
     () => Object.entries(selection).filter(([, s]) => s.selected),
@@ -66,7 +79,7 @@ export function ReturnCreatePage() {
   const reason: ReturnReason = allChangeOfMind ? 'CHANGE_OF_MIND' : 'DEFECTIVE'
   const effectiveRefund: RefundMethod = allChangeOfMind ? 'EXCHANGE' : refund
   const sealBroken = selectedRows.some(([, s]) => s.reason === 'CHANGE_OF_MIND' && s.condition === 'DAMAGED_OR_OPENED')
-  const request = { originalOrderId: orderId ?? 0, reason, items }
+  const request = { originalOrderId: orderId ?? 0, reason, items, refundMethod: effectiveRefund }
   const quote = useQuery({
     queryKey: queryKeys.returns.quote(request),
     queryFn: () => returnsService.quote(request),
@@ -102,6 +115,16 @@ export function ReturnCreatePage() {
         description="Hàng lỗi: hoàn tiền hoặc đổi hàng. Khách đổi ý: chỉ đổi hàng, còn nguyên seal, trong thời hạn đổi trả."
         breadcrumbs={[{ label: 'Bán hàng & POS' }, { label: 'Đổi trả hàng', to: '/returns' }, { label: 'Lập phiếu' }]}
       />
+
+      {noShift && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger">
+          <p className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="size-4" aria-hidden="true" />
+            Chưa mở ca nên chưa thể lập phiếu đổi trả. Mở ca và nhập tiền đầu ca để bắt đầu xử lý đổi trả.
+          </p>
+          {canOpenShift && <Button onClick={openShiftModal}>Mở ca</Button>}
+        </div>
+      )}
 
       {orderId === null ? (
         <section className="space-y-3 rounded-2xl border border-line bg-white p-5">
@@ -225,12 +248,22 @@ export function ReturnCreatePage() {
                   <p className="text-xs font-semibold text-warning">Két không đủ tiền mặt: hệ thống sẽ hoàn bằng chuyển khoản (luật 23).</p>
                 )}
                 <p className="text-sm text-muted">Điểm thu hồi: {quote.data.data.pointsRevoked}. Điểm đã dùng không hoàn; không cấp voucher bù.</p>
+                {(quote.data.data.roundingAdjustment ?? 0) !== 0 && (
+                  <p className="text-sm text-muted">Điều chỉnh làm tròn tiền mặt: {formatCurrency(quote.data.data.roundingAdjustment ?? 0)}</p>
+                )}
                 <div className="flex items-center justify-between rounded-xl bg-accent-soft p-4">
                   <span className="text-sm font-semibold text-ink-soft">
                     {effectiveRefund === 'EXCHANGE' ? 'Giá trị quy đổi sang đơn mua hàng đổi' : 'Tổng tiền hoàn lại'}
                   </span>
                   <span className="text-2xl font-extrabold text-accent">{formatCurrency(quote.data.data.totalRefund)}</span>
                 </div>
+                <p className="text-xs text-muted">
+                  {quote.data.data.refundMethod === 'CASH'
+                    ? 'Hoàn tiền mặt · làm tròn đến 1.000 đ'
+                    : quote.data.data.refundMethod === 'BANK_TRANSFER'
+                      ? 'Hoàn chuyển khoản · không làm tròn'
+                      : 'Giá trị đổi hàng · không làm tròn'}
+                </p>
               </>
             ) : (
               <p className="text-sm text-muted">Chọn sản phẩm và số lượng để xem tiền hoàn.</p>
@@ -244,7 +277,7 @@ export function ReturnCreatePage() {
             <Button
               onClick={() => create.mutate()}
               loading={create.isPending}
-              disabled={detail.expired || items.length === 0 || sealBroken || !quote.data}
+              disabled={noShift || detail.expired || items.length === 0 || sealBroken || !quote.data}
             >
               Xác nhận trả hàng
             </Button>

@@ -179,3 +179,8 @@ export function roundVnd1000(amount: number): number {
   const rounded = remainder >= 500 ? base + 1000 : base
   return amount < 0 ? -rounded : rounded
 }
+
+/** Chỉ tiền thực thu/chi bằng tiền mặt mới làm tròn đến 1.000đ. */
+export function settlementAmount(amount: number, method: string): number {
+  return method === 'CASH' ? roundVnd1000(amount) : amount
+}

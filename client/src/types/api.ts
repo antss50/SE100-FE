@@ -363,6 +363,8 @@ export interface ProductItem {
   taxRate: number
   minStockAlert?: number
   currentStock?: number
+  warehouseQuantity?: number
+  displayQuantity?: number
   barcode?: string
   shelfLifeMonths?: number | null
   shelfLifeValue?: number | null

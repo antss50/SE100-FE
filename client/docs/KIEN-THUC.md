@@ -64,7 +64,7 @@ Style màu: token Tailwind `@theme` trong `index.css` (`bg-accent-soft`, `text-m
 
 ## 6. Phân quyền
 
-Mã quyền kho/NCC đã có sẵn: `STOCK_IMPORT_VIEW|CREATE`, `STOCK_VIEW`, `STOCK_VIEW_AVAILABLE`, `STOCK_EXPIRY_VIEW`, `STOCK_CHECK_VIEW|CREATE`, `STOCK_ADJUST_APPROVE`, `STOCK_DISPOSAL_VIEW|CREATE|APPROVE`, `SUPPLIER_VIEW|MANAGE`. POS: `POS_VIEW`, `POS_SHIFT_OPEN`, `POS_CHECKOUT`, `POS_RETURN`, `POS_SHIFT_CLOSE`, `POS_SHIFT_HANDOVER_CONFIRM`. Khác: `PRODUCT_VIEW|MANAGE`, `CUSTOMER_VIEW|EDIT|LOCK`, `LOYALTY_REDEEM|CONFIG`, `PROMOTION_VIEW|MANAGE|APPLY_VOUCHER|REPORT`, `REPORT_*`, `USER_MANAGE`, `ROLE_MANAGE`, `AUDIT_LOG_VIEW`, `SYSTEM_SETTINGS_MANAGE`. Hạ tầng đã khớp ma trận mục 4; **không đổi** `domain/permissions.ts` trừ khi thiếu mã quyền (thì thêm cả vào role map).
+Mã quyền kho/NCC đã có sẵn: `STOCK_IMPORT_VIEW|CREATE`, `STOCK_VIEW`, `STOCK_VIEW_AVAILABLE`, `STOCK_EXPIRY_VIEW`, `STOCK_CHECK_VIEW|CREATE`, `STOCK_ADJUST_APPROVE`, `STOCK_DISPOSAL_VIEW|CREATE|APPROVE`, `STOCK_TRANSFER_VIEW|CREATE` (điều chuyển kho/kệ), `SUPPLIER_VIEW|MANAGE`. POS: `POS_VIEW`, `POS_SHIFT_OPEN`, `POS_CHECKOUT`, `POS_RETURN`, `POS_SHIFT_CLOSE`, `POS_SHIFT_HANDOVER_CONFIRM`. Khác: `PRODUCT_VIEW|MANAGE`, `CUSTOMER_VIEW|EDIT|LOCK`, `LOYALTY_REDEEM|CONFIG`, `PROMOTION_VIEW|MANAGE|APPLY_VOUCHER|REPORT`, `REPORT_*`, `USER_MANAGE`, `ROLE_MANAGE`, `AUDIT_LOG_VIEW`, `SYSTEM_SETTINGS_MANAGE`. Hạ tầng đã khớp ma trận mục 4; **không đổi** `domain/permissions.ts` trừ khi thiếu mã quyền (thì thêm cả vào role map).
 
 Ẩn nút theo quyền trong component: lấy `permissions` từ `useAuthStore((s) => s.user?.permissions)` rồi `hasPermission(permissions, 'MÃ_QUYỀN')`.
 

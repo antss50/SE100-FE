@@ -7,6 +7,7 @@ export const CHECK_TYPE_LABELS: Record<InventoryCheckType, string> = {
 }
 
 const META: Record<InventoryCheckStatus, { tone: StatusTone; label: string }> = {
+  SCHEDULED: { tone: 'info', label: 'Đã lên lịch' },
   IN_PROGRESS: { tone: 'info', label: 'Đang kiểm kê' },
   COMPLETED: { tone: 'success', label: 'Hoàn tất' },
   WAITING_APPROVAL: { tone: 'warning', label: 'Chờ duyệt' },
@@ -16,9 +17,10 @@ const META: Record<InventoryCheckStatus, { tone: StatusTone; label: string }> = 
   NO_DIFFERENCE: { tone: 'success', label: 'Hoàn tất, không chênh lệch' },
 }
 
-export function InventoryCheckStatusBadge({ status }: { status: InventoryCheckStatus }) {
+export function InventoryCheckStatusBadge({ status, recordType }: { status: InventoryCheckStatus; recordType?: 'SCHEDULE' | 'CHECK' }) {
   const meta = META[status]
-  return <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
+  const label = recordType === 'SCHEDULE' ? status === 'SCHEDULED' ? 'Chờ thực hiện' : status === 'IN_PROGRESS' ? 'Đang thực hiện' : status === 'COMPLETED' ? 'Hoàn thành' : meta.label : meta.label
+  return <StatusBadge tone={meta.tone}>{label}</StatusBadge>
 }
 
 export function InventoryCheckTypeBadge({ checkType }: { checkType?: InventoryCheckType }) {

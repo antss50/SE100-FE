@@ -85,7 +85,7 @@ describe('ReturnLinesTable', () => {
     })
   })
 
-  it('sản phẩm chưa tick chọn thì Lý do trả hàng và Tình trạng mặc định là ""', () => {
+  it('sản phẩm chưa tick chọn có lý do hiển thị mặc định, không có option trống', () => {
     const onChange = vi.fn()
     const selection: Record<number, ReturnSelection> = {
       1: { selected: true, quantity: 1, reason: 'DEFECTIVE', condition: 'DAMAGED_OR_OPENED' },
@@ -96,7 +96,8 @@ describe('ReturnLinesTable', () => {
     const reason2 = screen.getByLabelText('Lý do trả hàng Sữa Chống Nắng Anessa Perfect UV 60ml') as HTMLSelectElement
     const condition2 = screen.getByLabelText('Tình trạng Sữa Chống Nắng Anessa Perfect UV 60ml') as HTMLSelectElement
     expect(reason2.disabled).toBe(true)
-    expect(reason2.value).toBe('')
+    expect(reason2.value).toBe('DEFECTIVE')
+    expect(Array.from(reason2.options, (option) => option.value)).toEqual(['DEFECTIVE', 'CHANGE_OF_MIND'])
     expect(condition2.value).toBe('')
 
     // Tick chọn sản phẩm 2 -> mặc định DEFECTIVE & DAMAGED_OR_OPENED

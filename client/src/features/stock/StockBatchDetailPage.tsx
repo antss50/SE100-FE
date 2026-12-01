@@ -26,6 +26,7 @@ const MOVEMENT_LABELS: Record<StockReferenceType, string> = {
   DISPOSAL: 'Xuất hủy',
   TESTER: 'Xuất tester',
   SUPPLIER_RETURN: 'Trả nhà cung cấp',
+  TRANSFER: 'Điều chuyển kho / kệ',
 }
 
 /** STK-02: chi tiết một lô và thẻ kho (STOCK_MOVEMENTS). */
@@ -113,8 +114,10 @@ export function StockBatchDetailPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Tồn thực tế hiện tại" value={formatNumber(onHand)} hint={batch.unit} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <StatCard label="Tổng tồn" value={formatNumber(onHand)} hint={batch.unit} />
+        <StatCard label="Tồn trong kho" value={formatNumber(batch.warehouseQty)} hint={batch.unit} />
+        <StatCard label="Tồn trưng bày" value={formatNumber(batch.displayQty)} hint={batch.unit} />
         <StatCard label="Đang cách ly" value={formatNumber(blocked)} hint={batch.pendingDisposalQty > 0 ? `${batch.pendingDisposalQty} đang chờ duyệt xuất khác` : 'Chờ hủy / lỗi bao bì'} />
         <StatCard label="Bán được tại POS" value={formatNumber(batch.availableQty)} hint="= tồn thực − cách ly (còn hạn, không khóa)" />
       </div>

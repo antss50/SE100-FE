@@ -291,7 +291,7 @@ export const purchaseOrderRoutes: MockRoute[] = [
       for (const line of order.lines) {
         let batch = findBatchByLot(db, line.productId, line.lotCode)
         if (batch) {
-          assertBatchNotLocked(batch)
+          assertBatchNotLocked(batch, 'WAREHOUSE')
           if (batch.expDate !== line.expDate) {
             throw new MockHttpError(
               422,
@@ -309,6 +309,7 @@ export const purchaseOrderRoutes: MockRoute[] = [
             expDate: line.expDate,
             costPrice: line.unitCost,
             onHandQty: 0,
+            warehouseQty: 0,
             blockedQty: 0,
             lockedByCheckId: null,
             createdAt: toIsoLocal(now),
@@ -318,6 +319,7 @@ export const purchaseOrderRoutes: MockRoute[] = [
         applyStockChange(db, {
           batch,
           change: line.quantity,
+          location: 'WAREHOUSE',
           referenceType: 'PURCHASE',
           referenceId: order.id,
           reason: `Nhập kho theo phiếu ${order.poCode}`,

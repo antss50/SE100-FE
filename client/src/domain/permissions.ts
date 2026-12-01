@@ -99,6 +99,11 @@ export const PERMISSION_DEFINITIONS = {
   ROLE_MANAGE: { module: 'AUTH', name: 'Quản lý vai trò & phân quyền', uc: 'AUTH-05' },
   AUDIT_LOG_VIEW: { module: 'SYSTEM', name: 'Xem nhật ký hệ thống', uc: 'AUTH-06' },
   SYSTEM_SETTINGS_MANAGE: { module: 'SYSTEM', name: 'Cấu hình hệ thống', uc: 'AUTH-07' },
+
+  // STK-TRANSFER: điều chuyển hàng giữa kho và kệ trưng bày.
+  // Khai báo cuối danh sách để giữ nguyên ID của các quyền đã seed trong trình duyệt.
+  STOCK_TRANSFER_VIEW: { module: 'INVENTORY', name: 'Xem phiếu điều chuyển hàng giữa kho và kệ', uc: 'STK-TRANSFER' },
+  STOCK_TRANSFER_CREATE: { module: 'INVENTORY', name: 'Lập phiếu điều chuyển hàng giữa kho và kệ', uc: 'STK-TRANSFER' },
 } as const satisfies Record<string, PermissionDefinition>
 
 export type PermissionCode = keyof typeof PERMISSION_DEFINITIONS
@@ -115,6 +120,7 @@ const STORE_MANAGER_PERMISSIONS: PermissionCode[] = [
   'STOCK_ADJUST_APPROVE',
   'STOCK_DISPOSAL_VIEW',
   'STOCK_DISPOSAL_APPROVE',
+  'STOCK_TRANSFER_VIEW',
   'SUPPLIER_VIEW',
   'SUPPLIER_MANAGE',
   'CUSTOMER_VIEW',
@@ -149,6 +155,8 @@ const INVENTORY_STAFF_PERMISSIONS: PermissionCode[] = [
   'STOCK_CHECK_CREATE',
   'STOCK_DISPOSAL_VIEW',
   'STOCK_DISPOSAL_CREATE',
+  'STOCK_TRANSFER_VIEW',
+  'STOCK_TRANSFER_CREATE',
   'SUPPLIER_VIEW',
   'REPORT_DASHBOARD_STOCK',
   'REPORT_STOCK',

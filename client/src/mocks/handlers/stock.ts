@@ -1,4 +1,4 @@
-import { compareFefo, daysUntilExpiry, expiryStatusForProduct, sellableQty } from '../../domain/stock/batch'
+import { compareFefo, daysUntilExpiry, expiryStatusForProduct } from '../../domain/stock/batch'
 import { hasPermission } from '../../domain/permissions'
 import type {
   Batch,
@@ -11,6 +11,7 @@ import type {
 import type { MockTransaction } from '../db'
 import { MockHttpError, keywordOf, notFound, ok, paginate } from '../http'
 import type { MockRoute } from '../router'
+import { locationSellableQty } from '../sales-engine'
 import { findBatchById, referenceCodeOf, todayOf } from '../stock-ledger'
 
 /** Người có STOCK_VIEW hoặc STOCK_EXPIRY_VIEW thấy đủ tồn, cách ly, giá vốn; người chỉ có STOCK_VIEW_AVAILABLE chỉ thấy tồn khả dụng. */
@@ -22,7 +23,7 @@ function buildItems(db: MockTransaction, now: Date, full: boolean): StockBatchIt
   const rank = new Map<number, number>()
   const sellable = db
     .read('batches')
-    .filter((b) => sellableQty(b, today) > 0 && products.find((p) => p.id === b.productId)?.isSellable !== false)
+    .filter((b) => locationSellableQty(b, today, undefined) > 0 && products.find((p) => p.id === b.productId)?.isSellable !== false)
     .sort(compareFefo)
   const counter = new Map<number, number>()
   for (const b of sellable) {
@@ -48,7 +49,9 @@ function buildItems(db: MockTransaction, now: Date, full: boolean): StockBatchIt
       expDate: b.expDate,
       daysToExpiry: daysUntilExpiry(b.expDate, today),
       expiryStatus: expiryStatusForProduct(b.expDate, today, product),
-      availableQty: isSellable ? sellableQty(b, today) : 0,
+      availableQty: isSellable ? locationSellableQty(b, today, undefined) : 0,
+      warehouseQty: b.warehouseQty,
+      displayQty: b.onHandQty - b.warehouseQty,
       fefoRank: rank.get(b.id) ?? null,
     }
     if (full) {
@@ -56,6 +59,7 @@ function buildItems(db: MockTransaction, now: Date, full: boolean): StockBatchIt
       item.blockedQty = b.blockedQty
       item.costPrice = b.costPrice
       item.lockedByCheckId = b.lockedByCheckId ?? null
+      item.displayLockedByCheckId = b.displayLockedByCheckId ?? null
       item.createdAt = b.createdAt
     }
     return item

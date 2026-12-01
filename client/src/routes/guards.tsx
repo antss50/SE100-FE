@@ -1,18 +1,40 @@
 import { ShieldAlert } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { PropsWithChildren } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../app/store'
-import { EmptyState } from '../components/ui/Feedback'
+import { EmptyState, LoadingState } from '../components/ui/Feedback'
 import { hasPermission, type PermissionRequirement } from '../domain/permissions'
+import { usersService } from '../services/users.service'
 import { homePathFor } from './nav-config'
 
 /** Chưa đăng nhập thì về `/login` (nhớ trang đang mở để quay lại). */
 export function RequireAuth({ children }: PropsWithChildren) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const [permissionsReady, setPermissionsReady] = useState(false)
   const location = useLocation()
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+    let active = true
+    // Quyền vai trò có thể thay đổi sau khi phiên được lưu; lấy lại trước khi dựng sidebar.
+    void usersService.getMe()
+      .then((response) => {
+        if (active) useAuthStore.getState().updateUser(response.data)
+      })
+      .catch(() => {
+        // Khi mất kết nối, tiếp tục dùng thông tin phiên đã lưu.
+      })
+      .finally(() => {
+        if (active) setPermissionsReady(true)
+      })
+    return () => { active = false }
+  }, [isAuthenticated])
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
+  if (!permissionsReady) return <LoadingState label="Đang cập nhật quyền truy cập..." />
   return <>{children}</>
 }
 
