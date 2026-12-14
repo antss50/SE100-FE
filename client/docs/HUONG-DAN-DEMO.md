@@ -52,15 +52,15 @@ Sau khi đăng nhập, thu ngân vào thẳng màn **POS**.
 
 1. **Nhập kho.** Menu **Nhập hàng theo lô FEFO** → tạo phiếu: chọn nhà cung cấp đang hoạt động, thêm dòng (sản phẩm, mã lô, ngày sản xuất, **hạn dùng**, số lượng, giá nhập). Lưu nháp hoặc xác nhận. Khi nhập lô có hạn **sớm hơn** lô đang tồn, hệ thống cảnh báo "xoay kệ" (chỉ nhắc, không chặn). Nhập thêm vào một lô đã có thì giá vốn tính bình quân gia quyền. *Điểm nhấn: bấm xác nhận hai lần không cộng tồn hai lần; phiếu đã hoàn tất không sửa/xóa được.*
 2. **Tồn kho theo lô.** Menu **Tồn kho & Cận hạn**: lọc cận hạn, hết hạn, đang cách ly; có cột tồn thực, cách ly, giá vốn. Nút **Quét FEFO** ở thanh trên cùng mở đúng màn này với ô quét mã đã sẵn sàng. Có sẵn lô cận hạn (ví dụ `LOT-YSL-2390`, còn khoảng 12 ngày) và lô tester của hãng (không bao giờ bán được).
-3. **Kiểm kho.** Menu **Kiểm kê kho** → **Tạo phiếu**, chọn các lô cần kiểm. Khi bắt đầu, hệ thống chụp tồn và **khóa các lô** (POS không bán lô đang bị khóa). Nhập số đếm thực tế (ô để trống không phải 0), gửi duyệt. Phiếu không có chênh lệch thì tự hoàn tất.
+3. **Kiểm kho.** Quản lý vào **Kiểm kê kho** → **Lên lịch kiểm kê**, chọn lô/sản phẩm và phân công `inventory01`; lúc này hàng chưa khóa. Đăng nhập `inventory01`, mở lịch → **Tạo phiếu và bắt đầu kiểm**. Hệ thống chụp tồn và khóa lô khi bắt đầu. Nhập số đếm thực tế (ô để trống không phải 0), hoàn tất phiếu. Có thể hủy phiếu A để mở khóa rồi quay lại cùng lịch tạo phiếu B.
 4. **Xuất hủy / tester / trả NCC.** Menu **Xuất hủy & Xuất đặc biệt** → tạo phiếu loại Xuất hủy, Xuất tester hoặc Trả nhà cung cấp. *Điểm nhấn: lập phiếu là hàng bị cách ly ngay, nhưng tồn chỉ bị trừ khi Quản lý duyệt.*
 5. **Phân quyền.** Thử vào `/pos`, `/customers`, `/users` bằng cách gõ thẳng địa chỉ: bị chặn.
 
 ### 3.3. Quản lý `manager01` — duyệt, khuyến mãi, theo dõi
 
-Để có phiếu cần duyệt, nên chạy **3.2 trước**: dùng `inventory01` lập một phiếu kiểm kho có chênh lệch và một phiếu xuất hủy, rồi đổi sang `manager01`.
+Để có phiếu cần duyệt, nên chạy **3.2 trước**: quản lý lên lịch kiểm kê hàng trưng bày, dùng `inventory01` tạo phiếu từ lịch và kiểm có chênh lệch; lập thêm một phiếu xuất hủy, rồi đổi sang `manager01`.
 
-1. **Duyệt kiểm kho.** Menu **Kiểm kê kho** → mở phiếu chờ duyệt → **Duyệt** (tồn được cộng phần chênh lệch, ghi thẻ kho) hoặc **Từ chối** (bắt buộc nhập lý do, lô được mở khóa).
+1. **Duyệt kiểm kê trưng bày.** Menu **Kiểm kê kho** → mở phiếu chờ duyệt → xác minh lô và **Duyệt** (tồn được cộng phần chênh lệch, ghi thẻ kho) hoặc **Từ chối** (bắt buộc nhập lý do). Lô đã mở khóa khi nhân viên kết thúc kiểm đếm.
 2. **Duyệt xuất hủy.** Menu **Xuất hủy & Xuất đặc biệt** → mở phiếu → Duyệt (trừ tồn) hoặc Từ chối (trả lại phần đã cách ly).
 3. **Khuyến mãi.** Menu **Khuyến mãi 4 tầng** → tạo chương trình (7 loại: giảm theo sản phẩm, đồng giá giờ vàng, mua X tặng Y, combo, bậc thang theo đơn, voucher, quà theo hóa đơn). Với loại Voucher có thể giới hạn **chỉ dành cho một khách** (tìm theo SĐT). Chương trình đã có đơn dùng thì **khóa sửa** mức giảm, chỉ tạm dừng hoặc gia hạn. Nút **Xem hiệu quả** cho lượt dùng, tổng giảm, doanh thu, top khách.
 4. **Hạng thẻ và điểm.** Menu **Cấu hình điểm & hạng**: sửa mốc chi tiêu, **% giảm** từng hạng, số tiền để được 1 điểm, giá trị 1 điểm, mức dùng điểm tối đa.

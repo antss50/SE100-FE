@@ -15,7 +15,9 @@ import { useAuthStore, useUiStore } from '../../app/store'
 import { ApiClientError, USE_MOCK } from '../../lib/api-client'
 import { homePathFor } from '../../routes/nav-config'
 import { authService } from '../../services/auth.service'
+import loginStoreImage from '../../assets/ảnh màn hình đăng nhập.jpg'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from './demo-accounts'
+import { toast } from '../../components/ui'
 
 export function LoginPage() {
   const navigate = useNavigate()
@@ -28,8 +30,6 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  const [errorCode, setErrorCode] = useState<string | null>(null)
   const [showForgotModal, setShowForgotModal] = useState(false)
 
   /** Quay lại trang bảo vệ đã định vào (nếu có), không thì về trang chủ theo quyền. */
@@ -40,8 +40,6 @@ export function LoginPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    setErrorMsg(null)
-    setErrorCode(null)
     setIsLoading(true)
 
     try {
@@ -55,10 +53,9 @@ export function LoginPage() {
       navigate(redirectTarget(response.data.user.permissions), { replace: true })
     } catch (err) {
       if (err instanceof ApiClientError) {
-        setErrorMsg(err.message)
-        setErrorCode(err.errorCode)
+        toast.error(err.message)
       } else {
-        setErrorMsg('Không thể xác thực tài khoản. Vui lòng thử lại.')
+        toast.error('Không thể xác thực tài khoản. Vui lòng thử lại.')
       }
     } finally {
       setIsLoading(false)
@@ -68,8 +65,6 @@ export function LoginPage() {
   const fillDemoAccount = (demoUsername: string) => {
     setUsername(demoUsername)
     setPassword(DEMO_PASSWORD)
-    setErrorMsg(null)
-    setErrorCode(null)
   }
 
   if (isAuthenticated) {
@@ -98,14 +93,22 @@ export function LoginPage() {
             </div>
 
             <p className="mt-5 text-sm leading-relaxed text-[#5e473d]">
-              Hệ sinh thái quản trị chuỗi bán lẻ mỹ phẩm cao cấp & tối ưu hóa vận
+              Cửa hàng bán lẻ mỹ phẩm cao cấp & tối ưu hóa vận
               hành điểm bán.
             </p>
 
             {/* Boutique Visual Banner */}
             <div className="mt-6 relative rounded-2xl overflow-hidden h-56 shadow-md border border-[#ebcfc0] bg-gradient-to-br from-[#8c5239] via-[#b57355] to-[#563020]">
+              <img
+                src={loginStoreImage}
+                alt="Sản phẩm mỹ phẩm tại cửa hàng Flagship"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
               <div
-                className="absolute inset-0 opacity-35"
+                className="absolute inset-0 bg-[#563020]/15"
+              />
+              <div
+                className="absolute inset-0 opacity-25"
                 style={{
                   backgroundImage:
                     'radial-gradient(circle at 25% 25%, rgba(255,245,235,0.7) 0%, transparent 55%), radial-gradient(circle at 80% 70%, rgba(255,205,178,0.5) 0%, transparent 50%)',
@@ -132,6 +135,7 @@ export function LoginPage() {
                 </div>
               </div>
             </div>
+
           </div>
 
           {/* 3 Feature Highlight Cards */}
@@ -189,31 +193,6 @@ export function LoginPage() {
             <p className="mt-2 text-sm text-[#786156]">
               Vui lòng xác thực tài khoản để bắt đầu ca
             </p>
-
-            {errorMsg && (
-              <div
-                role="alert"
-                className={`mt-5 rounded-2xl border p-4 text-xs leading-relaxed ${
-                  errorCode === 'AUTH_ACCOUNT_LOCKED'
-                    ? 'bg-red-50 border-red-200 text-red-800'
-                    : 'bg-amber-50/90 border-amber-200 text-amber-900'
-                }`}
-              >
-                <div className="font-bold flex items-center justify-between">
-                  <span>
-                    {errorCode === 'AUTH_ACCOUNT_LOCKED'
-                      ? 'Tài khoản bị khóa bảo mật (HTTP 403)'
-                      : 'Xác thực không thành công'}
-                  </span>
-                  {errorCode && (
-                    <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/5">
-                      {errorCode}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1">{errorMsg}</p>
-              </div>
-            )}
 
             <form onSubmit={handleSubmit} className="mt-7 space-y-5" noValidate>
               <div>
@@ -299,27 +278,26 @@ export function LoginPage() {
 
             {/* Tài khoản mẫu: chỉ hiện ở chế độ mock */}
             {USE_MOCK && (
-            <div className="mt-8 pt-6 border-t border-[#f2e6de]">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8e7467]">
-                Tài khoản thử nghiệm nhanh (Mật khẩu: Password@123)
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.username}
-                    type="button"
-                    onClick={() => fillDemoAccount(acc.username)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
-                      username === acc.username
-                        ? 'bg-[#fbeae2] border-[#d57252] text-[#9e3f22]'
-                        : 'bg-[#faf6f3] border-[#eaddd4] text-[#654d42] hover:bg-[#f4eae3]'
-                    }`}
-                  >
-                    {acc.label}
-                  </button>
-                ))}
+              <div className="mt-8 pt-6 border-t border-[#f2e6de]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8e7467]">
+                  Tài khoản thử nghiệm nhanh (Mật khẩu: Password@123)
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {DEMO_ACCOUNTS.map((acc) => (
+                    <button
+                      key={acc.username}
+                      type="button"
+                      onClick={() => fillDemoAccount(acc.username)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${username === acc.username
+                          ? 'bg-[#fbeae2] border-[#d57252] text-[#9e3f22]'
+                          : 'bg-[#faf6f3] border-[#eaddd4] text-[#654d42] hover:bg-[#f4eae3]'
+                        }`}
+                    >
+                      {acc.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
             )}
           </div>
         </div>

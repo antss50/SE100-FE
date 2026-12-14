@@ -52,7 +52,7 @@ export function CustomerTab({ controller }: { controller: ReportRangeController 
 
   return (
     <div className="space-y-5">
-      <ReportFilters controller={controller} showGranularity onExport={exportCsv} exportDisabled={!report} />
+      <ReportFilters controller={controller} showGranularity onExport={exportCsv} exportDisabled={!report} printDisabled={!report || query.isFetching || query.isError} />
       {query.isLoading && <LoadingState />}
       {query.isError && <ErrorState message={getErrorMessage(query.error)} onRetry={() => void query.refetch()} />}
       {report && (

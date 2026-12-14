@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from './cn'
 
 export interface ModalProps {
@@ -69,7 +70,7 @@ export function Modal({ open, title, onClose, children, footer, description, siz
 
   if (!open) return null
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/45" aria-hidden="true" onClick={() => !busy && onClose()} />
       <div
@@ -105,6 +106,7 @@ export function Modal({ open, title, onClose, children, footer, description, siz
         <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

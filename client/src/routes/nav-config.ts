@@ -73,9 +73,10 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: ['STOCK_VIEW', 'STOCK_VIEW_AVAILABLE', 'STOCK_EXPIRY_VIEW'],
         uc: 'STK-02, STK-03',
       },
+      { to: '/transfers', label: 'Điều chuyển kho & kệ', icon: ArrowLeftRight, permission: 'STOCK_TRANSFER_VIEW', uc: 'STK-TRANSFER' },
       {
         to: '/inventory-checks',
-        label: 'Kiểm kê kho',
+        label: 'Kiểm kê hàng hóa',
         icon: ClipboardCheck,
         permission: 'STOCK_CHECK_VIEW',
         uc: 'STK-04, STK-05',
@@ -126,14 +127,9 @@ export const NAV_GROUPS: NavGroup[] = [
         to: '/reports',
         label: 'Báo cáo tài chính & Excel',
         icon: BarChart3,
-        permission: [
-          'REPORT_REVENUE',
-          'REPORT_SALES',
-          'REPORT_SALES_OWN_SHIFT',
-          'REPORT_STOCK',
-          'REPORT_PURCHASE',
-          'REPORT_CUSTOMER',
-        ],
+        // Chỉ ADMIN / STORE_MANAGER: không dùng REPORT_SALES_OWN_SHIFT (thu ngân) và REPORT_STOCK (NV kho)
+        // để 2 vai trò này không thấy menu và không vào được /reports.
+        permission: ['REPORT_REVENUE', 'REPORT_SALES', 'REPORT_PURCHASE', 'REPORT_CUSTOMER'],
         uc: 'REP-02..06',
       },
       { to: '/users', label: 'Tài khoản nhân viên', icon: UserCog, permission: 'USER_MANAGE', uc: 'AUTH-04' },
@@ -160,9 +156,9 @@ export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)
 
 /** Các nhóm chỉ còn mục người dùng có quyền; nhóm rỗng bị bỏ. */
 export function visibleNavGroups(permissions: readonly string[]): NavGroup[] {
-  return NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => hasPermission(permissions, i.permission)) })).filter(
-    (g) => g.items.length > 0
-  )
+  return NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => hasPermission(permissions, i.permission)) }))
+    .filter((g) => g.items.length > 0)
+    .map((g, index) => ({ ...g, section: g.section.replace(/^\d+\./, `${index + 1}.`) }))
 }
 
 /** Ưu tiên trang chủ: dashboard, rồi màn POS (thu ngân), rồi mục đầu tiên được phép. */

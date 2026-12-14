@@ -10,6 +10,7 @@ export type StockReferenceType =
   | 'DISPOSAL'
   | 'TESTER'
   | 'SUPPLIER_RETURN'
+  | 'TRANSFER'
 
 /** Bảng BATCHES (lưu trong mock). `productId` là PRODUCTS.id. */
 export interface Batch {
@@ -19,9 +20,13 @@ export interface Batch {
   mfgDate?: string | null
   expDate: string
   costPrice: number
+  /** Quantity: tổng số lượng còn lại của lô. */
   onHandQty: number
+  /** WarehouseQuantity: tồn trong kho; DisplayQuantity = onHandQty - warehouseQty. */
+  warehouseQty: number
   blockedQty: number
   lockedByCheckId?: number | null
+  displayLockedByCheckId?: number | null
   createdAt: string
 }
 
@@ -70,6 +75,8 @@ export interface PurchaseOrder {
   createdAt: string
   confirmedAt?: string | null
   lineCount: number
+  /** Tổng số sản phẩm khác nhau trong phiếu. */
+  productCount: number
   totalQuantity: number
 }
 
@@ -143,6 +150,8 @@ export interface StockBatchItem {
   expiryStatus: ExpiryStatus
   /** Tồn bán được = onHand − blocked, chỉ khi còn hạn và không bị khóa kiểm kho (luật 24). */
   availableQty: number
+  warehouseQty: number
+  displayQty: number
   /** Thứ tự FEFO trong sản phẩm (1 = xuất trước); null nếu lô không bán được. */
   fefoRank: number | null
   onHandQty?: number
@@ -150,6 +159,7 @@ export interface StockBatchItem {
   costPrice?: number
   lockedByCheckId?: number | null
   createdAt?: string
+  displayLockedByCheckId?: number | null
 }
 
 export interface StockSummary {
@@ -160,7 +170,6 @@ export interface StockSummary {
   expiredLots: number
   quarantinedUnits: number
   quarantinedValue: number
-  expiryWarningDays: number
 }
 
 export interface StockMovementItem extends StockMovement {
@@ -198,4 +207,51 @@ export interface FefoLookupResult {
   barcode?: string | null
   /** Các lô bán được, sắp theo FEFO (hạn sớm trước). */
   batches: StockBatchItem[]
+}
+
+export type TransferDirection = 'WAREHOUSE_TO_DISPLAY' | 'DISPLAY_TO_WAREHOUSE'
+export interface StockTransferLine {
+  batchId: number
+  productId: number
+  sku: string
+  productName: string
+  lotCode: string
+  expDate: string
+  quantity: number
+  warehouseBefore: number
+  warehouseAfter: number
+  displayBefore: number
+  displayAfter: number
+}
+
+export interface StockTransfer {
+  id: number
+  transferCode: string
+  direction: TransferDirection
+  /** Dòng phiếu mới; dữ liệu mock cũ có thể chỉ chứa một dòng ở các trường bên dưới. */
+  lines?: StockTransferLine[]
+  lineCount?: number
+  productCount?: number
+  totalQuantity?: number
+  note?: string | null
+  createdAt: string
+  createdByName: string
+  /** Giữ tương thích với phiếu một lô đã lưu trong localStorage. */
+  batchId?: number
+  productId?: number
+  sku?: string
+  productName?: string
+  lotCode?: string
+  expDate?: string
+  quantity?: number
+  warehouseBefore?: number
+  warehouseAfter?: number
+  displayBefore?: number
+  displayAfter?: number
+}
+
+export interface StockTransferCreateInput {
+  direction: TransferDirection
+  note?: string
+  lines: { batchId: number; quantity: number }[]
 }

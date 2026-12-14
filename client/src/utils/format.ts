@@ -40,35 +40,35 @@ export function getTierBadgeStyle(tierCode?: CustomerTierCode | string): {
     case 'DIAMOND':
       return {
         label: 'Kim Cương',
-        bgClass: 'bg-amber-100/90',
-        textClass: 'text-amber-900',
+        bgClass: 'bg-gradient-to-r from-[#e0f2fe] via-[#60a5fa] to-[#1d4ed8]',
+        textClass: 'text-black',
         borderClass: 'border-amber-300',
-        icon: '💎',
+        icon: '',
       }
     case 'GOLD':
       return {
         label: 'Vàng',
-        bgClass: 'bg-orange-100/90',
+        bgClass: 'bg-gradient-to-r from-[#fef9c3] via-[#facc15] to-[#ca8a04]',
         textClass: 'text-orange-800',
         borderClass: 'border-orange-200',
-        icon: '🏅',
+        icon: '',
       }
     case 'SILVER':
       return {
         label: 'Bạc',
-        bgClass: 'bg-stone-100',
+        bgClass: 'bg-gradient-to-r from-[#f3f4f6] via-[#d1d5db] to-[#8b929e]',
         textClass: 'text-stone-700',
         borderClass: 'border-stone-300',
-        icon: '🛡️',
+        icon: '',
       }
     case 'BRONZE':
     default:
       return {
         label: 'Đồng',
-        bgClass: 'bg-[#f5ebe4]',
+        bgClass: 'bg-gradient-to-r from-[#f5efe8] via-[#ecc38e] to-[#d9821b]',
         textClass: 'text-[#8c5840]',
         borderClass: 'border-[#e5d2c5]',
-        icon: '🛡️',
+        icon: '',
       }
   }
 }
@@ -166,4 +166,21 @@ export function pointActionLabel(actionType: string): string {
 export function formatAnyDateTime(value?: string | null): string {
   if (!value) return '—'
   return /^\d{4}-\d{2}-\d{2}T/.test(value) ? formatDateTime(value) : value
+}
+
+/**
+ * Làm tròn tiền VND theo quy tắc bán lẻ:
+ * Phần dư so với 1.000đ >= 500đ thì làm tròn lên 1.000đ, < 500đ thì làm tròn xuống 0đ.
+ */
+export function roundVnd1000(amount: number): number {
+  const abs = Math.abs(amount)
+  const remainder = abs % 1000
+  const base = Math.floor(abs / 1000) * 1000
+  const rounded = remainder >= 500 ? base + 1000 : base
+  return amount < 0 ? -rounded : rounded
+}
+
+/** Chỉ tiền thực thu/chi bằng tiền mặt mới làm tròn đến 1.000đ. */
+export function settlementAmount(amount: number, method: string): number {
+  return method === 'CASH' ? roundVnd1000(amount) : amount
 }

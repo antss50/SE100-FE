@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search, UserPlus, X } from 'lucide-react'
 import { useState, type RefObject } from 'react'
 import { useCan } from '../../../app/usePermission'
-import { Button, Input, Modal, StatusBadge, toast } from '../../../components/ui'
+import { Button, Input, Modal, NumberInput, StatusBadge, toast } from '../../../components/ui'
 import { queryKeys } from '../../../lib/query-keys'
 import { customersService } from '../../../services/customers.service'
 import type { OrderQuote } from '../../../types/pos'
@@ -16,7 +16,7 @@ interface CustomerPanelProps {
   disabled: boolean
 }
 
-/** CUS-04: tìm khách theo SĐT (F3) hoặc tạo nhanh; dùng điểm thưởng (tối đa theo POINT_MAX_REDEEM_PERCENT, luật 44). */
+/** CUS-04: tìm khách theo SĐT hoặc tạo nhanh; dùng điểm thưởng (tối đa theo POINT_MAX_REDEEM_PERCENT, luật 44). */
 export function CustomerPanel({ phoneRef, quote, disabled }: CustomerPanelProps) {
   const queryClient = useQueryClient()
   const canRedeem = useCan('LOYALTY_REDEEM')
@@ -25,6 +25,7 @@ export function CustomerPanel({ phoneRef, quote, disabled }: CustomerPanelProps)
   const setCustomer = usePosStore((s) => s.setCustomer)
   const setPoints = usePosStore((s) => s.setPoints)
   const [phone, setPhone] = useState('')
+  const [phoneError, setPhoneError] = useState('')
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
 
@@ -99,7 +100,7 @@ export function CustomerPanel({ phoneRef, quote, disabled }: CustomerPanelProps)
                 <strong className="text-ink">{formatNumber(maxPoints)}</strong> điểm cho đơn này
               </p>
               <div className="mt-2 flex items-center gap-2">
-                <input
+                <NumberInput
                   type="number"
                   min={0}
                   max={maxPoints}
@@ -126,26 +127,43 @@ export function CustomerPanel({ phoneRef, quote, disabled }: CustomerPanelProps)
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (phone.trim()) search.mutate(phone)
+            const normalizedPhone = phone.replace(/\s+/g, '')
+            if (!normalizedPhone) return
+            if (!/^[0-9]{10,11}$/.test(normalizedPhone)) {
+              setPhoneError('Số điện thoại không hợp lệ (10–11 số)')
+              return
+            }
+            setPhoneError('')
+            search.mutate(normalizedPhone)
           }}
-          className="flex gap-2"
+          className="flex flex-wrap gap-2"
         >
           <label className="relative flex-1">
-            <span className="sr-only">Số điện thoại khách hàng (F3)</span>
+            <span className="sr-only">Số điện thoại khách hàng</span>
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input
               ref={phoneRef}
               value={phone}
               disabled={disabled}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => {
+                setPhone(e.target.value)
+                setPhoneError('')
+              }}
               inputMode="tel"
-              placeholder="SĐT khách hàng (F3), bỏ trống = khách vãng lai"
+              aria-invalid={Boolean(phoneError)}
+              aria-describedby={phoneError ? 'pos-customer-phone-error' : undefined}
+              placeholder="SĐT khách hàng, bỏ trống = khách vãng lai"
               className="w-full rounded-xl border border-line bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:bg-neutral-soft"
             />
           </label>
           <Button type="submit" variant="secondary" loading={search.isPending} disabled={disabled}>
             Tìm
           </Button>
+          {phoneError && (
+            <p id="pos-customer-phone-error" role="alert" className="w-full text-xs text-danger">
+              {phoneError}
+            </p>
+          )}
         </form>
       )}
 

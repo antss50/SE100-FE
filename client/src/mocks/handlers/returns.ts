@@ -14,6 +14,7 @@ import { toDateOnly, toIsoLocal } from '../time'
 const quoteSchema = z.object({
   originalOrderId: z.number().int(),
   reason: z.enum(['DEFECTIVE', 'CHANGE_OF_MIND'], { error: 'Chọn lý do trả hàng' }),
+  refundMethod: z.enum(['CASH', 'BANK_TRANSFER', 'EXCHANGE']).optional(),
   items: z
     .array(
       z.object({
@@ -32,6 +33,9 @@ const createSchema = quoteSchema.extend({
 const canSeeAll = (permissions: string[]) => permissions.includes('POS_SHIFT_HANDOVER_CONFIRM')
 
 export function createReturn(db: MockTransaction, input: z.infer<typeof createSchema>, user: MockUser, now: Date): ReturnOrderRecord {
+  if (!db.read('shifts').some((s) => s.cashierId === user.id && s.status === 'OPEN')) {
+    throw new MockHttpError(409, 'POS_SHIFT_NOT_OPEN', 'Chưa mở ca làm việc, không thể lập phiếu đổi trả')
+  }
   const shift = currentShiftOf(db, user.id)
   const { order, quote, refundMethod } = evaluateReturn(db, input, shift, now)
   const returns = db.read('returns')
@@ -49,10 +53,11 @@ export function createReturn(db: MockTransaction, input: z.infer<typeof createSc
     if (l.kind === 'RETURN') {
       // Nhận hàng về: cộng tồn lô gốc kèm thẻ kho; hàng lỗi/đã mở cộng cả blocked_qty (luật 14).
       const batch = findBatchById(db, source.batchId)
-      assertBatchNotLocked(batch)
+      assertBatchNotLocked(batch, 'WAREHOUSE')
       applyStockChange(db, {
         batch,
         change: l.quantity,
+        location: 'WAREHOUSE',
         referenceType: 'RETURN',
         referenceId: returnId,
         reason: `Nhận hàng trả ${returnCode}`,
@@ -88,6 +93,7 @@ export function createReturn(db: MockTransaction, input: z.infer<typeof createSc
     returnReason: input.reason,
     returnNote: input.note || null,
     totalRefundAmount: quote.totalRefund,
+    roundingAdjustment: quote.roundingAdjustment,
     refundMethod,
     pointsRevoked: quote.pointsRevoked,
     status: 'COMPLETED',
@@ -154,13 +160,17 @@ export const returnRoutes: MockRoute[] = [
     handler: ({ db, query, user, permissions }) => {
       const kw = keywordOf(query)
       const reason = query.get('reason')
+      const from = query.get('fromDate')
+      const to = query.get('toDate')
       const items = db
         .read('returns')
         .filter(
           (r) =>
             (canSeeAll(permissions) || r.processedBy === user?.id) &&
             (!kw || r.returnCode.toLowerCase().includes(kw) || r.originalOrderCode.toLowerCase().includes(kw)) &&
-            (!reason || reason === 'ALL' || r.returnReason === reason)
+            (!reason || reason === 'ALL' || r.returnReason === reason) &&
+            (!from || r.createdAt.slice(0, 10) >= from) &&
+            (!to || r.createdAt.slice(0, 10) <= to)
         )
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map(toReturnListItem)

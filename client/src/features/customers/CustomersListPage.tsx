@@ -18,7 +18,6 @@ import {
   formatCurrency,
   formatNumber,
   getInitials,
-  getSkinTypeLabel,
   getTierBadgeStyle,
 } from '../../utils/format'
 
@@ -96,11 +95,11 @@ export function CustomersListPage() {
 
   const handleExportCsv = () => {
     const headers = [
-      'Mã KH,Họ tên,Số điện thoại,Email,Loại da,Hạng thẻ,Điểm thưởng,Tổng chi tiêu,Trạng thái',
+      'Mã KH,Họ tên,Số điện thoại,Email,Hạng thẻ,Điểm thưởng,Tổng chi tiêu,Trạng thái',
     ]
     const rows = customers.map(
       (c) =>
-        `${c.customerCode},"${c.fullName}",${c.phoneNumber},${c.email || ''},${c.skinType || ''},${c.tier?.tierName || ''},${c.rewardPoints},${c.totalSpent},${c.status}`
+        `${c.customerCode},"${c.fullName}",${c.phoneNumber},${c.email || ''},${c.tier?.tierName || ''},${c.rewardPoints},${c.totalSpent},${c.status}`
     )
     const blob = new Blob(['\uFEFF' + [...headers, ...rows].join('\n')], {
       type: 'text/csv;charset=utf-8;',
@@ -328,11 +327,6 @@ export function CustomersListPage() {
               {customers.map((cus) => {
                 const tierStyle = getTierBadgeStyle(cus.tier?.tierCode)
                 const isInactive = cus.status === 'INACTIVE'
-                const cityShort = cus.address?.includes('Hà Nội')
-                  ? 'Hà Nội'
-                  : cus.address?.includes('Đà Nẵng')
-                    ? 'Đà Nẵng'
-                    : 'TP.HCM'
 
                 return (
                   <tr
@@ -360,9 +354,6 @@ export function CustomersListPage() {
                           >
                             {cus.fullName}
                           </Link>
-                          <p className="text-[11px] text-[#8a7062] mt-0.5">
-                            {getSkinTypeLabel(cus.skinType)} • {cityShort}
-                          </p>
                         </div>
                       </div>
                     </td>

@@ -12,7 +12,6 @@ import { SEED_USERS } from './users'
 
 /** Cấu hình hệ thống mock (SYSTEM_SETTINGS). Màn cấu hình đầy đủ làm ở GĐ2 (AUTH-07). */
 export const SEED_SYSTEM_SETTINGS: Record<string, string> = {
-  EXPIRY_WARNING_DAYS: '60',
   POINT_EARN_AMOUNT: '10000',
   POINT_REDEEM_VALUE: '100',
   POINT_MAX_REDEEM_PERCENT: '50',
@@ -165,6 +164,7 @@ export function seedStock(today: Date, suppliers: Supplier[], products: ProductI
         expDate: toDateOnly(addDays(today, lot.expInDays)),
         costPrice: lot.cost,
         onHandQty: lot.qty,
+        warehouseQty: lot.qty,
         blockedQty: lot.blocked ?? 0,
         lockedByCheckId: null,
         createdAt: toIsoLocal(confirmed),
@@ -197,6 +197,7 @@ export function seedStock(today: Date, suppliers: Supplier[], products: ProductI
       createdAt: toIsoLocal(confirmed),
       confirmedAt: toIsoLocal(confirmed),
       lineCount: lines.length,
+      productCount: new Set(lines.map((l) => l.productId)).size,
       totalQuantity: lines.reduce((n, l) => n + l.quantity, 0),
       lines,
     })
@@ -221,6 +222,7 @@ export function seedStock(today: Date, suppliers: Supplier[], products: ProductI
     createdAt: toIsoLocal(draftCreated),
     confirmedAt: null,
     lineCount: draftLines.length,
+    productCount: new Set(draftLines.map((l) => l.productId)).size,
     totalQuantity: draftLines.reduce((n, l) => n + l.quantity, 0),
     lines: draftLines,
   })
@@ -262,6 +264,7 @@ function seedAdjustments(
     reason: string
   ) => {
     b.onHandQty += change
+    b.warehouseQty += change
     movements.push({
       id: movements.length + 1,
       batchId: b.id,
@@ -325,25 +328,36 @@ function seedAdjustments(
   }
   const code = (prefix: string, when: Date) => `${prefix}${toDateOnly(when).replaceAll('-', '')}-01`
 
-  // Kiểm kho: 1 đã duyệt (điều chỉnh -1), 1 chờ duyệt, 1 không chênh lệch, 1 bị từ chối.
+  // Kiểm kho: 1 hoàn tất có điều chỉnh (-1), 2 không chênh lệch (trong kho & trưng bày), 1 đã hủy.
   const approvedAt = at(10, 16)
   const aneLines = [checkLine(1, 'LOT-ANE-2501', 30, 29, 'Thiếu 1 chai khi đối chiếu kệ')]
-  move(batchOf('LOT-ANE-2501'), 'CHECK_ADJUST', 1, -1, approvedAt, manager.id, 'Điều chỉnh theo phiếu kiểm kho: thiếu 1 chai')
-  const waitingLines = [checkLine(2, 'LOT-KIE-2502', 18, 17, 'Hộp móp, đã tách riêng chờ kiểm tra')]
+  move(batchOf('LOT-ANE-2501'), 'CHECK_ADJUST', 1, -1, approvedAt, staff.id, 'Điều chỉnh theo phiếu kiểm kho: thiếu 1 chai')
+  const displayNoDiffLines = [{ ...checkLine(2, 'LOT-KIE-2502', 0, 0, 'Khớp số lượng trưng bày tại quầy'), batchId: 0, lotCode: '', expDate: '' }]
   const noDiffLines = [checkLine(3, 'LOT-EL-2408', 60, 60, null)]
-  const rejectedLines = [checkLine(4, 'LOT-CLI-2503', 3, 2, 'Không tìm thấy 1 chai')]
-  const base = { createdBy: staff.id, createdByName: staff.fullName, approvedBy: null, approvedByName: null, approvedAt: null, rejectReason: null }
-  const inventoryChecks: InventoryCheckDetail[] = [
+  const cancelledLines = [{ ...checkLine(4, 'LOT-CLI-2503', 0, null, null), batchId: 0, lotCode: '', expDate: '' }]
+  const base = {
+    createdBy: manager.id,
+    createdByName: manager.fullName,
+    assignedTo: staff.id,
+    assignedToName: staff.fullName,
+    approvedBy: null,
+    approvedByName: null,
+    approvedAt: null,
+    rejectReason: null,
+  }
+  const seedChecks: InventoryCheckDetail[] = [
     {
       ...base,
       id: 1,
       checkCode: code('CHK', at(11, 9)),
+      checkType: 'WAREHOUSE',
+      scheduledAt: toIsoLocal(at(11, 9)),
       scopeNote: 'Kiểm kê nhóm chống nắng cuối tháng',
-      status: 'APPROVED',
+      status: 'COMPLETED',
       snapshotAt: toIsoLocal(at(11, 9)),
-      submittedAt: toIsoLocal(at(11, 11)),
-      approvedBy: manager.id,
-      approvedByName: manager.fullName,
+      submittedAt: toIsoLocal(approvedAt),
+      approvedBy: staff.id,
+      approvedByName: staff.fullName,
       approvedAt: toIsoLocal(approvedAt),
       ...totals(aneLines),
       lines: aneLines,
@@ -352,17 +366,21 @@ function seedAdjustments(
       ...base,
       id: 2,
       checkCode: code('CHK', at(4, 9)),
-      scopeNote: 'Kiểm kê nhóm dưỡng da cao cấp',
-      status: 'WAITING_APPROVAL',
+      checkType: 'DISPLAY',
+      scheduledAt: toIsoLocal(at(4, 9)),
+      scopeNote: 'Kiểm kê hàng trưng bày nhóm dưỡng da',
+      status: 'NO_DIFFERENCE',
       snapshotAt: toIsoLocal(at(4, 9)),
       submittedAt: toIsoLocal(at(4, 11)),
-      ...totals(waitingLines),
-      lines: waitingLines,
+      ...totals(displayNoDiffLines),
+      lines: displayNoDiffLines,
     },
     {
       ...base,
       id: 3,
       checkCode: code('CHK', at(20, 9)),
+      checkType: 'WAREHOUSE',
+      scheduledAt: toIsoLocal(at(20, 9)),
       scopeNote: 'Kiểm kê định kỳ lô Estée Lauder',
       status: 'NO_DIFFERENCE',
       snapshotAt: toIsoLocal(at(20, 9)),
@@ -374,18 +392,31 @@ function seedAdjustments(
       ...base,
       id: 4,
       checkCode: code('CHK', at(30, 9)),
+      checkType: 'DISPLAY',
+      scheduledAt: toIsoLocal(at(30, 9)),
       scopeNote: 'Kiểm kê hàng ít tồn',
-      status: 'REJECTED',
+      status: 'CANCELLED',
       snapshotAt: toIsoLocal(at(30, 9)),
-      submittedAt: toIsoLocal(at(30, 10)),
-      approvedBy: manager.id,
-      approvedByName: manager.fullName,
-      approvedAt: toIsoLocal(at(30, 15)),
-      rejectReason: 'Số đếm chưa chắc chắn, kiểm lại trước khi gửi duyệt',
-      ...totals(rejectedLines),
-      lines: rejectedLines,
+      submittedAt: null,
+      ...totals(cancelledLines),
+      lines: cancelledLines,
     },
   ]
+
+  const inventoryChecks: InventoryCheckDetail[] = seedChecks.flatMap((check, index) => {
+    const scheduleId = index + 5
+    const batchIds = check.checkType === 'WAREHOUSE' ? check.lines.map((line) => line.batchId) : []
+    const productIds = check.checkType === 'DISPLAY' ? [...new Set(check.lines.map((line) => line.productId))] : []
+    const schedule: InventoryCheckDetail = {
+      ...check, id: scheduleId, checkCode: check.checkCode.replace(/^CHK/, 'SCH'),
+      recordType: 'SCHEDULE', scheduleId: null, batchIds, productIds,
+      status: check.status === 'CANCELLED' ? 'SCHEDULED' : 'COMPLETED',
+      lineCount: check.lines.length, differenceLineCount: 0, totalDifference: 0,
+      submittedAt: null, approvedAt: null, approvedBy: null, approvedByName: null,
+      lines: [],
+    }
+    return [schedule, { ...check, recordType: 'CHECK', scheduleId, batchIds, productIds, createdBy: staff.id, createdByName: staff.fullName, cancelReason: check.status === 'CANCELLED' ? 'Dữ liệu mẫu: kiểm kê bị gián đoạn' : null }]
+  })
 
   // Xuất khác: 1 tester đã duyệt (trừ 2 son), 1 hủy chờ duyệt (lô hết hạn đã cách ly sẵn).
   const testerAt = at(15, 15)

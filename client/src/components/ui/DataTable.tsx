@@ -19,6 +19,7 @@ export interface DataTableProps<T> {
   onRetry?: () => void
   emptyTitle?: string
   emptyDescription?: string
+  emptyAction?: ReactNode
   caption?: string
   onRowClick?: (row: T) => void
 }
@@ -35,13 +36,14 @@ export function DataTable<T>({
   onRetry,
   emptyTitle = 'Chưa có dữ liệu',
   emptyDescription,
+  emptyAction,
   caption,
   onRowClick,
 }: DataTableProps<T>) {
   let body: ReactNode = null
   if (loading) body = <LoadingState />
   else if (error) body = <ErrorState message={error} onRetry={onRetry} />
-  else if (!rows || rows.length === 0) body = <EmptyState title={emptyTitle} description={emptyDescription} />
+  else if (!rows || rows.length === 0) body = <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
 
   return (
     <div className="overflow-x-auto">

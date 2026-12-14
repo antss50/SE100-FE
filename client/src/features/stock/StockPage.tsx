@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Boxes, Clock, Layers, ShieldAlert, Plus, PackageMinus } from 'lucide-react'
+import { ArrowLeftRight, Boxes, Clock, Layers, ShieldAlert, Plus, PackageMinus, ClipboardCheck, Beaker, TriangleAlert, Lightbulb, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCan } from '../../app/usePermission'
@@ -30,9 +30,10 @@ export function StockPage() {
   const [searchParams] = useSearchParams()
   const canFull = useCan(['STOCK_VIEW', 'STOCK_EXPIRY_VIEW'])
   const canExpiry = useCan('STOCK_EXPIRY_VIEW')
-  const canCheck = useCan('STOCK_CHECK_CREATE')
+  const canScheduleCheck = useCan('STOCK_ADJUST_APPROVE')
   const canDispose = useCan('STOCK_DISPOSAL_CREATE')
   const canImport = useCan('STOCK_IMPORT_CREATE')
+  const canTransfer = useCan('STOCK_TRANSFER_CREATE')
 
   const [tab, setTab] = useState<Tab>('ALL')
   const [keyword, setKeyword] = useState('')
@@ -75,10 +76,9 @@ export function StockPage() {
     setSelected([])
   }
   const toggle = (id: number) => setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
-  const needsAction = (b: StockBatchItem) => b.expiryStatus !== 'OK' && (b.onHandQty ?? 0) > 0
 
   const columns: Column<StockBatchItem>[] = [
-    ...(canFull && (canCheck || canDispose)
+    ...(canFull && (canScheduleCheck || canDispose)
       ? [
           {
             key: 'select',
@@ -90,6 +90,7 @@ export function StockPage() {
                 checked={selected.includes(b.id)}
                 onChange={() => toggle(b.id)}
                 onClick={(e) => e.stopPropagation()}
+                className="size-6 cursor-pointer accent-accent"
               />
             ),
           },
@@ -131,7 +132,9 @@ export function StockPage() {
     },
     ...(canFull
       ? ([
-          { key: 'onhand', header: 'Tồn thực', align: 'right', render: (b) => formatNumber(b.onHandQty) },
+          { key: 'onhand', header: 'Tổng tồn', align: 'right', render: (b) => formatNumber(b.onHandQty) },
+          { key: 'warehouse', header: 'Trong kho', align: 'right', render: (b) => formatNumber(b.warehouseQty) },
+          { key: 'display', header: 'Trưng bày', align: 'right', render: (b) => formatNumber(b.displayQty) },
           {
             key: 'blocked',
             header: 'Cách ly',
@@ -165,16 +168,16 @@ export function StockPage() {
             align: 'right',
             render: (b) => (
               <div className="flex items-center justify-end gap-2">
-                {canDispose && needsAction(b) && (
+                {canScheduleCheck && (
                   <Button
                     size="sm"
                     variant="secondary"
                     onClick={(e) => {
                       e.stopPropagation()
-                      navigate('/disposals/new', { state: { batchIds: [b.id], issueType: 'DESTROY' } })
+                      navigate('/inventory-checks/new', { state: { batchIds: [b.id] } })
                     }}
                   >
-                    Lập đề nghị xuất hủy
+                    Lên lịch kiểm
                   </Button>
                 )}
                 <Link to={`/stock/${b.id}`} className="text-xs font-semibold text-accent hover:underline" onClick={(e) => e.stopPropagation()}>
@@ -206,6 +209,11 @@ export function StockPage() {
                 Tạo phiếu xuất khác
               </Button>
             )}
+            {canTransfer && (
+              <Button variant="secondary" icon={<ArrowLeftRight className="size-4" aria-hidden="true" />} onClick={() => navigate('/transfers/new')}>
+                Điều chuyển kho / kệ
+              </Button>
+            )}
             {canImport && (
               <Button icon={<Plus className="size-4" aria-hidden="true" />} onClick={() => navigate('/purchase-orders/new')}>
                 Tạo phiếu nhập kho
@@ -220,14 +228,14 @@ export function StockPage() {
           <StatCard label="Tổng SKU có tồn" value={formatNumber(s?.skuCount)} icon={Boxes} />
           <StatCard label="Lô đang tồn kho" value={formatNumber(s?.lotCount)} icon={Layers} />
           <StatCard
-            label={`Cận hạn (≤ ${s?.expiryWarningDays ?? 60} ngày)`}
+            label="Cận hạn"
             value={formatNumber(s?.nearExpiryLots)}
-            hint={`${formatNumber(s?.expiredLots)} lô đã hết hạn`}
+            hint={`Theo ngưỡng từng sản phẩm · ${formatNumber(s?.expiredLots)} lô đã hết hạn`}
             icon={Clock}
           />
           <StatCard
-            label="Đang cách ly"
-            value={`${formatNumber(s?.quarantinedUnits)} SP`}
+            label="Đang cách ly (Sản phẩm)"
+            value={`${formatNumber(s?.quarantinedUnits)}`}
             hint={`Vốn: ${formatCurrency(s?.quarantinedValue)}`}
             icon={ShieldAlert}
           />
@@ -304,7 +312,7 @@ export function StockPage() {
             </label>
           )}
           {canFull && (
-            <label className="flex items-center gap-2 text-sm text-ink-soft">
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 text-sm font-medium text-ink-soft transition hover:bg-card">
               <input
                 type="checkbox"
                 checked={inStockOnly}
@@ -312,6 +320,7 @@ export function StockPage() {
                   setInStockOnly(e.target.checked)
                   setPage(1)
                 }}
+                className="size-6 cursor-pointer accent-accent"
               />
               Chỉ lô còn hàng
             </label>
@@ -329,26 +338,42 @@ export function StockPage() {
           onRowClick={canFull ? (b) => navigate(`/stock/${b.id}`) : undefined}
         />
         {batches.data && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-4">
-            <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-              <span>Đã chọn {selected.length} lô</span>
-              {canCheck && (
-                <Button size="sm" variant="secondary" disabled={selected.length === 0} onClick={() => navigate('/inventory-checks/new', { state: { batchIds: selected } })}>
-                  Kiểm kê các lô đã chọn
+          <div className="overflow-x-auto border-t border-line p-4">
+            <div className="flex w-max min-w-full flex-nowrap items-center justify-between gap-3">
+              <div className="flex w-max shrink-0 flex-nowrap items-center gap-2">
+              {selected.length > 0 ? (
+                <span aria-live="polite" className="mr-1 rounded-full bg-accent-soft px-3 py-2 text-sm font-semibold text-accent-strong">
+                  Đã chọn {selected.length} lô
+                </span>
+              ) : (
+                <span className="mr-1 flex items-center gap-2 text-sm text-muted">
+                  <Lightbulb className="size-4 shrink-0" aria-hidden="true" />
+                  Tích chọn lô phía trên để thực hiện thao tác hàng loạt.
+                </span>
+              )}
+              {canScheduleCheck && (
+                <Button size="md" variant="secondary" icon={<ClipboardCheck className="size-4" aria-hidden="true" />} disabled={selected.length === 0} onClick={() => navigate('/inventory-checks/new', { state: { batchIds: selected } })}>
+                  Lên lịch kiểm kê các lô đã chọn
                 </Button>
               )}
               {canDispose && (
                 <>
-                  <Button size="sm" variant="secondary" disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'TESTER' } })}>
+                  <Button size="md" variant="secondary" icon={<Beaker className="size-4" aria-hidden="true" />} disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'TESTER' } })}>
                     Xuất tester
                   </Button>
-                  <Button size="sm" variant="secondary" disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'DESTROY' } })}>
+                  <Button size="md" variant="secondary" icon={<TriangleAlert className="size-4" aria-hidden="true" />} className="border-danger/25 bg-danger-soft text-danger hover:bg-danger/10" disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'DESTROY' } })}>
                     Đề xuất hủy
+                  </Button>
+                  <Button size="md" variant="secondary" icon={<RotateCcw className="size-4" aria-hidden="true" />} disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'RETURN_TO_SUPPLIER' } })}>
+                    Trả NCC
                   </Button>
                 </>
               )}
+              </div>
+              <div className="shrink-0">
+                <Pagination page={batches.data.data.page} pageSize={batches.data.data.pageSize} totalItems={batches.data.data.totalItems} onPageChange={setPage} unit="lô" />
+              </div>
             </div>
-            <Pagination page={batches.data.data.page} pageSize={batches.data.data.pageSize} totalItems={batches.data.data.totalItems} onPageChange={setPage} unit="lô" />
           </div>
         )}
       </div>

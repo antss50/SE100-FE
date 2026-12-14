@@ -85,7 +85,7 @@ export function CloseShiftModal({ open, shift, summary, onClose }: CloseShiftMod
         {hasDraft && (
           <p className="flex items-start gap-2 rounded-xl bg-danger-soft p-3 text-sm text-danger">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            Ca còn {summary.draftCount} đơn nháp. Hoàn tất hoặc hủy các đơn nháp trước khi chốt ca (luật 36).
+            Ca còn {summary.draftCount} đơn nháp. Hoàn tất hoặc hủy các đơn nháp trước khi chốt ca.
           </p>
         )}
         <div className="rounded-xl bg-card p-4">
@@ -97,11 +97,12 @@ export function CloseShiftModal({ open, shift, summary, onClose }: CloseShiftMod
         </div>
         <Input
           label="Tiền mặt thực đếm (đ)"
-          type="number"
-          min={0}
+          type="text"
+          inputMode="numeric"
+          formatThousands
           required
           error={errors.actualCash?.message}
-          {...register('actualCash', { valueAsNumber: true })}
+          {...register('actualCash', { setValueAs: (value) => (value === '' ? Number.NaN : Number(String(value).replace(/\D/g, ''))) })}
         />
         {entered && (
           <p className={difference === 0 ? 'text-sm text-success' : 'text-sm font-semibold text-danger'} aria-live="polite">

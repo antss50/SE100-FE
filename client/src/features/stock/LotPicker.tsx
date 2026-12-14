@@ -18,10 +18,11 @@ interface Props {
   disabledReason?: (item: StockBatchItem) => string | null
   /** Lọc cố định phía client, vd. chỉ lô còn hạn. */
   filter?: (item: StockBatchItem) => boolean
+  quantityField?: 'onHandQty' | 'warehouseQty'
 }
 
 /** Chọn lô theo tìm kiếm và danh mục; dùng cho kiểm kho (STK-04) và xuất kho khác (STK-06). */
-export function LotPicker({ initialIds = [], onChange, disabledReason, filter }: Props) {
+export function LotPicker({ initialIds = [], onChange, disabledReason, filter, quantityField = 'onHandQty' }: Props) {
   const [keyword, setKeyword] = useState('')
   const [categoryCode, setCategoryCode] = useState('')
   const [selectedIds, setSelectedIds] = useState<number[]>(initialIds)
@@ -57,6 +58,7 @@ export function LotPicker({ initialIds = [], onChange, disabledReason, filter }:
         return (
           <input
             type="checkbox"
+            className="size-6 accent-accent"
             aria-label={`Chọn lô ${b.lotCode}`}
             checked={selectedIds.includes(b.id)}
             disabled={reason !== null}
@@ -89,7 +91,7 @@ export function LotPicker({ initialIds = [], onChange, disabledReason, filter }:
         </div>
       ),
     },
-    { key: 'onhand', header: 'Tồn sổ sách hiện tại', align: 'right', render: (b) => formatNumber(b.onHandQty) },
+    { key: 'onhand', header: quantityField === 'warehouseQty' ? 'SL trong kho theo hệ thống' : 'Tồn sổ sách hiện tại', align: 'right', render: (b) => formatNumber(b[quantityField]) },
     { key: 'blocked', header: 'Cách ly', align: 'right', render: (b) => formatNumber(b.blockedQty) },
   ]
 

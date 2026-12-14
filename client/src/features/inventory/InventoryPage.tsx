@@ -18,6 +18,8 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useCan } from '../../app/usePermission'
 import { ApiClientError } from '../../lib/api-client'
 import { productsService } from '../../services/products.service'
 import type { BrandItem, CategoryItem, ProductItem } from '../../types/api'
@@ -25,6 +27,9 @@ import { formatNumber } from '../../utils/format'
 import { CreateBrandModal } from './CreateBrandModal'
 import { CreateCategoryModal } from './CreateCategoryModal'
 import { CreateProductModal } from './CreateProductModal'
+import { DiscontinueProductModal } from './DiscontinueProductModal'
+import { toast } from '../../components/ui'
+import { getErrorMessage } from '../../utils/error'
 
 function ProductThumbnail({ product }: { product: ProductItem }) {
   const thumbUrl = product.imageUrl || product.images?.[0]?.url
@@ -91,6 +96,9 @@ function ProductThumbnail({ product }: { product: ProductItem }) {
 }
 
 export function InventoryPage() {
+  const navigate = useNavigate()
+  const canImport = useCan('STOCK_IMPORT_CREATE')
+  const canManageProduct = useCan('PRODUCT_MANAGE')
   const [products, setProducts] = useState<ProductItem[]>([])
   const [totalItems, setTotalItems] = useState(0)
   const [categories, setCategories] = useState<CategoryItem[]>([])
@@ -103,13 +111,22 @@ export function InventoryPage() {
   const [pageSize, setPageSize] = useState(20)
   const [reloadTick, setReloadTick] = useState(0)
 
+  const resetProductFilters = () => {
+    setKeyword('')
+    setBrandFilter('ALL')
+    setCategoryFilter('ALL')
+    setStatusFilter('ACTIVE')
+    setPage(1)
+  }
+
   // Directory modal filter state (UC-PROD-11 & UC-PROD-16)
   const [dirKeyword, setDirKeyword] = useState('')
   const [dirStatus, setDirStatus] = useState('ALL')
-  const [dirError, setDirError] = useState<string | null>(null)
 
   const [isProductModalOpen, setIsProductModalOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null)
+  const [discontinuingProduct, setDiscontinuingProduct] =
+    useState<ProductItem | null>(null)
 
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
   const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(
@@ -120,12 +137,6 @@ export function InventoryPage() {
   const [editingBrand, setEditingBrand] = useState<BrandItem | null>(null)
 
   const [isDirectoryModalOpen, setIsDirectoryModalOpen] = useState(false)
-  const [toastMsg, setToastMsg] = useState<string | null>(null)
-  const [pageError, setPageError] = useState<{
-    message: string
-    sku?: string
-    isStockConflict?: boolean
-  } | null>(null)
 
   useEffect(() => {
     let active = true
@@ -177,11 +188,6 @@ export function InventoryPage() {
     reloadTick,
   ])
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg)
-    setTimeout(() => setToastMsg(null), 3800)
-  }
-
   const handleOpenCreateProduct = () => {
     setEditingProduct(null)
     setIsProductModalOpen(true)
@@ -214,79 +220,76 @@ export function InventoryPage() {
 
   // UC-PROD-07 & UC-PROD-08: Ngừng kinh doanh / Khôi phục sản phẩm
   const handleToggleProductStatus = async (product: ProductItem) => {
-    setPageError(null)
     try {
       if (product.status === 'ACTIVE') {
+        if ((product.currentStock ?? 0) > 0) {
+          setDiscontinuingProduct(product)
+          return
+        }
         const res = await productsService.deactivateProduct(product.sku)
         setReloadTick((t) => t + 1)
-        showToast(`${res.message} (${res.data.sku} → ${res.data.status})`)
+        toast.success(`${res.message} (${res.data.sku} → ${res.data.status})`)
       } else {
         const res = await productsService.restoreProduct(product.sku)
         setReloadTick((t) => t + 1)
-        showToast(`${res.message} (${res.data.sku} → ${res.data.status})`)
+        toast.success(`${res.message} (${res.data.sku} → ${res.data.status})`)
       }
     } catch (err) {
       if (err instanceof ApiClientError) {
-        setPageError({
-          message: `${err.message} (${err.errorCode})`,
-          sku: product.sku,
-          isStockConflict: err.errorCode === 'PROD_HAS_STOCK',
-        })
-      }
+        toast.error(err.message)
+      } else toast.error(getErrorMessage(err))
     }
   }
 
   // UC-PROD-14 & UC-PROD-15: Ngừng sử dụng / Khôi phục danh mục
   const handleToggleCategoryStatus = async (cat: CategoryItem) => {
-    setDirError(null)
     try {
       if (cat.status === 'ACTIVE') {
         const res = await productsService.deactivateCategory(cat.categoryCode)
         setReloadTick((t) => t + 1)
-        showToast(
+        toast.success(
           `${res.message} (${res.data.categoryCode} → ${res.data.status})`
         )
       } else {
         const res = await productsService.restoreCategory(cat.categoryCode)
         setReloadTick((t) => t + 1)
-        showToast(
+        toast.success(
           `${res.message} (${res.data.categoryCode} → ${res.data.status})`
         )
       }
     } catch (err) {
       if (err instanceof ApiClientError) {
-        setDirError(`${err.message} (${err.errorCode})`)
-      }
+        toast.error(err.message)
+      } else toast.error(getErrorMessage(err))
     }
   }
 
   // UC-PROD-19 & UC-PROD-20: Ngừng sử dụng / Khôi phục thương hiệu
   const handleToggleBrandStatus = async (brand: BrandItem) => {
-    setDirError(null)
     try {
       if (brand.status === 'ACTIVE') {
         const res = await productsService.deactivateBrand(brand.brandCode)
         setReloadTick((t) => t + 1)
-        showToast(`${res.message} (${res.data.brandCode} → ${res.data.status})`)
+        toast.success(`${res.message} (${res.data.brandCode} → ${res.data.status})`)
       } else {
         const res = await productsService.restoreBrand(brand.brandCode)
         setReloadTick((t) => t + 1)
-        showToast(`${res.message} (${res.data.brandCode} → ${res.data.status})`)
+        toast.success(`${res.message} (${res.data.brandCode} → ${res.data.status})`)
       }
     } catch (err) {
       if (err instanceof ApiClientError) {
-        setDirError(`${err.message} (${err.errorCode})`)
-      }
+        toast.error(err.message)
+      } else toast.error(getErrorMessage(err))
     }
   }
 
   const activeCategoryRatio =
     categories.length > 0
       ? Math.round(
-          (categories.filter((c) => c.status === 'ACTIVE').length /
-            categories.length) *
-            100
-        )
+        (categories.filter((c) => c.status === 'ACTIVE').length /
+          categories.length) *
+        100
+      )
       : 100
 
   return (
@@ -307,7 +310,6 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => {
-              setDirError(null)
               setIsDirectoryModalOpen(true)
             }}
             className="inline-flex items-center gap-2 rounded-2xl bg-[#fbf3ed] border border-[#e5d2c6] hover:bg-[#f5e6db] px-4 py-2.5 text-xs font-bold text-[#7a3f28] shadow-2xs transition cursor-pointer"
@@ -345,38 +347,6 @@ export function InventoryPage() {
         </div>
       </div>
 
-      {toastMsg && (
-        <div className="rounded-2xl bg-[#2b1d16] text-amber-50 px-4 py-3 text-xs font-medium shadow-md flex items-center justify-between">
-          <span>{toastMsg}</span>
-          <button
-            type="button"
-            onClick={() => setToastMsg(null)}
-            className="text-[11px] font-bold text-amber-200 hover:text-white"
-          >
-            Đóng
-          </button>
-        </div>
-      )}
-
-      {pageError && (
-        <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-semibold text-red-800 flex flex-wrap items-center justify-between gap-3">
-          <span>{pageError.message}</span>
-          <div className="flex items-center gap-2">
-            {pageError.isStockConflict && (
-              <span className="text-[11px] font-medium text-red-700">
-                Muốn hết tồn hãy lập phiếu xuất hủy hoặc trả NCC (mọi thay đổi tồn phải có thẻ kho).
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => setPageError(null)}
-              className="text-[11px] font-bold text-red-700 hover:underline cursor-pointer"
-            >
-              Đóng
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* 4 KPI Summary Cards */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -407,7 +377,6 @@ export function InventoryPage() {
         {/* Card 2: THƯƠNG HIỆU PHÂN PHỐI */}
         <div
           onClick={() => {
-            setDirError(null)
             setIsDirectoryModalOpen(true)
           }}
           className="rounded-3xl bg-white border border-[#ead9ce] hover:border-[#d57252] p-5 shadow-2xs flex flex-col justify-between cursor-pointer transition"
@@ -438,7 +407,6 @@ export function InventoryPage() {
         {/* Card 3: DANH MỤC NGÀNH HÀNG */}
         <div
           onClick={() => {
-            setDirError(null)
             setIsDirectoryModalOpen(true)
           }}
           className="rounded-3xl bg-white border border-[#ead9ce] hover:border-[#d57252] p-5 shadow-2xs flex flex-col justify-between cursor-pointer transition"
@@ -474,11 +442,10 @@ export function InventoryPage() {
               prev === 'LOW_STOCK' ? 'ACTIVE' : 'LOW_STOCK'
             )
           }
-          className={`rounded-3xl border p-5 shadow-2xs flex flex-col justify-between cursor-pointer transition ${
-            statusFilter === 'LOW_STOCK'
-              ? 'bg-red-50/90 border-red-300'
-              : 'bg-[#fff9f7] border-[#f3d4ca] hover:border-red-300'
-          }`}
+          className={`rounded-3xl border p-5 shadow-2xs flex flex-col justify-between cursor-pointer transition ${statusFilter === 'LOW_STOCK'
+            ? 'bg-red-50/90 border-red-300'
+            : 'bg-[#fff9f7] border-[#f3d4ca] hover:border-red-300'
+            }`}
         >
           <div className="flex items-start justify-between">
             <div>
@@ -566,7 +533,7 @@ export function InventoryPage() {
             }}
             className="rounded-2xl bg-[#fbf3ed] border border-[#efe0d6] px-4 py-2.5 text-xs font-semibold text-[#3b2920] outline-none cursor-pointer"
           >
-            <option value="ACTIVE">Đang kinh doanh (ACTIVE)</option>
+            <option value="ACTIVE">Đang kinh doanh</option>
             <option value="LOW_STOCK">Dưới định mức an toàn</option>
             <option value="DISCONTINUED">Ngừng kinh doanh</option>
             <option value="ALL">Tất cả trạng thái</option>
@@ -574,8 +541,12 @@ export function InventoryPage() {
 
           <button
             type="button"
-            onClick={() => setReloadTick((t) => t + 1)}
-            title="Làm mới dữ liệu"
+            onClick={() => {
+              resetProductFilters()
+              setReloadTick((t) => t + 1)
+            }}
+            title="Đặt lại bộ lọc và làm mới dữ liệu"
+            aria-label="Đặt lại bộ lọc và làm mới dữ liệu"
             className="rounded-2xl bg-[#fbf3ed] border border-[#efe0d6] p-2.5 text-[#5e473b] hover:bg-[#f2e2d7] cursor-pointer"
           >
             <RefreshCw className="size-4" />
@@ -593,9 +564,12 @@ export function InventoryPage() {
                 <th className="py-4 px-4">MÃ SKU & BARCODE EAN</th>
                 <th className="py-4 px-4">THƯƠNG HIỆU / NHÓM</th>
                 <th className="py-4 px-4">QUY CÁCH</th>
+                <th className="py-4 px-4">TỔNG TỒN</th>
+                <th className="py-4 px-4">SL TRƯNG BÀY</th>
                 <th className="py-4 px-6 text-right">
-                  GIÁ NIÊM YẾT (VAT) & THAO TÁC
+                  GIÁ NIÊM YẾT
                 </th>
+                <th className="py-4 px-4">THAO TÁC</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#f3e7df] text-xs">
@@ -609,9 +583,8 @@ export function InventoryPage() {
                     key={prod.sku}
                     onClick={() => handleOpenEditProduct(prod)}
                     title="Bấm để xem chi tiết hoặc chỉnh sửa sản phẩm"
-                    className={`hover:bg-[#fdf9f6] transition cursor-pointer group ${
-                      prod.status === 'DISCONTINUED' ? 'opacity-70 bg-zinc-50/40' : ''
-                    }`}
+                    className={`hover:bg-[#fdf9f6] transition cursor-pointer group ${prod.status === 'DISCONTINUED' ? 'opacity-70 bg-zinc-50/40' : ''
+                      }`}
                   >
                     {/* Column 1: Product Thumbnail + Name + Description */}
                     <td className="py-4 px-6">
@@ -674,7 +647,32 @@ export function InventoryPage() {
                       </p>
                     </td>
 
-                    {/* Column 5: Retail Price, VAT & Quick Deactivate/Restore */}
+                    {/* Column 5: Total stock */}
+                    <td className="py-4 px-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold text-[#221712]">
+                          {prod.currentStock ?? 0}
+                        </p>
+                        {(prod.currentStock ?? 0) === 0 && canImport && prod.status !== 'DISCONTINUED' && prod.id && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              navigate('/purchase-orders/new', { state: { prefillProductId: prod.id } })
+                            }}
+                            title="Chuyển nhanh sang trang nhập hàng cho sản phẩm này"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#faece3] hover:bg-[#f4d8c7] border border-[#e5c2ae] px-2 py-1 text-[11px] font-bold text-[#9a3b20] transition cursor-pointer"
+                          >
+                            <span>Nhập hàng</span>
+                            <ArrowRight className="size-3" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="py-4 px-4 font-bold text-[#221712]">{prod.displayQuantity ?? 0}</td>
+
+                    {/* Column 5: Retail Price, VAT */}
                     <td className="py-4 px-6 text-right">
                       <div className="flex items-center justify-end gap-3">
                         <div>
@@ -685,24 +683,29 @@ export function InventoryPage() {
                             VAT {vatPct}%
                           </span>
                         </div>
+                      </div>
+                    </td>
 
-                        <div
-                          className="flex items-center gap-1"
-                          onClick={(e) => e.stopPropagation()}
+                    {/* Column 6: Actions */}
+                    <td className="py-4 px-6 text-right">
+                      <div
+                        className="flex items-center gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          title="Xem chi tiết & Cập nhật"
+                          onClick={() => handleOpenEditProduct(prod)}
+                          className="p-2 rounded-xl bg-[#fbf3ed] hover:bg-[#f2e2d6] text-[#6d4934] transition cursor-pointer"
                         >
-                          <button
-                            type="button"
-                            title="Xem chi tiết & Cập nhật (UC-PROD-05, UC-PROD-06)"
-                            onClick={() => handleOpenEditProduct(prod)}
-                            className="p-2 rounded-xl bg-[#fbf3ed] hover:bg-[#f2e2d6] text-[#6d4934] transition cursor-pointer"
-                          >
-                            <Edit3 className="size-3.5" />
-                          </button>
+                          <Edit3 className="size-3.5" />
+                        </button>
 
-                          {prod.status === 'ACTIVE' ? (
+                        {canManageProduct &&
+                          (prod.status === 'ACTIVE' ? (
                             <button
                               type="button"
-                              title="Ngừng kinh doanh sản phẩm (UC-PROD-07)"
+                              title="Ngừng kinh doanh sản phẩm"
                               onClick={() =>
                                 handleToggleProductStatus(prod)
                               }
@@ -713,7 +716,7 @@ export function InventoryPage() {
                           ) : (
                             <button
                               type="button"
-                              title="Khôi phục sản phẩm (UC-PROD-08)"
+                              title="Khôi phục sản phẩm"
                               onClick={() =>
                                 handleToggleProductStatus(prod)
                               }
@@ -721,8 +724,7 @@ export function InventoryPage() {
                             >
                               <CheckCircle2 className="size-3.5" />
                             </button>
-                          )}
-                        </div>
+                          ))}
                       </div>
                     </td>
                   </tr>
@@ -732,7 +734,7 @@ export function InventoryPage() {
               {products.length === 0 && (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={8}
                     className="py-12 text-center text-xs text-[#8a7062]"
                   >
                     Không tìm thấy sản phẩm nào khớp với bộ lọc hiện tại.
@@ -783,11 +785,10 @@ export function InventoryPage() {
                 key={p}
                 type="button"
                 onClick={() => setPage(p)}
-                className={`size-8 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  page === p
-                    ? 'bg-[#da7756] text-white shadow-xs'
-                    : 'bg-white border border-[#e5d2c6] text-[#4a362c] hover:bg-[#f7ebe2]'
-                }`}
+                className={`size-8 rounded-lg text-xs font-bold transition cursor-pointer ${page === p
+                  ? 'bg-[#da7756] text-white shadow-xs'
+                  : 'bg-white border border-[#e5d2c6] text-[#4a362c] hover:bg-[#f7ebe2]'
+                  }`}
               >
                 {p}
               </button>
@@ -826,14 +827,25 @@ export function InventoryPage() {
         onClose={() => setIsProductModalOpen(false)}
         onSaved={(saved) => {
           setReloadTick((t) => t + 1)
-          showToast(
+          toast.success(
             editingProduct
               ? `Đã cập nhật sản phẩm "${saved.productName}" (${saved.sku})`
-              : `Thêm sản phẩm "${saved.productName}" (${saved.sku}) thành công (HTTP 201)`
+              : `Thêm sản phẩm "${saved.productName}" (${saved.sku}) thành công`
           )
         }}
         onOpenCreateCategory={handleOpenCreateCategory}
         onOpenCreateBrand={handleOpenCreateBrand}
+        onRequestDiscontinueWithStock={(prod) => setDiscontinuingProduct(prod)}
+      />
+
+      <DiscontinueProductModal
+        key={discontinuingProduct?.sku ?? 'discontinue-closed'}
+        product={discontinuingProduct}
+        onClose={() => setDiscontinuingProduct(null)}
+        onSuccess={() => {
+          setDiscontinuingProduct(null)
+          setReloadTick((t) => t + 1)
+        }}
       />
 
       <CreateCategoryModal
@@ -848,15 +860,15 @@ export function InventoryPage() {
         onSaved={(cat, mode) => {
           setReloadTick((t) => t + 1)
           if (mode === 'create') {
-            showToast(
-              `Thêm danh mục "${cat.categoryName}" (${cat.categoryCode}) thành công (HTTP 201)`
+            toast.success(
+              `Thêm danh mục "${cat.categoryName}" thành công`
             )
           } else if (mode === 'update') {
-            showToast(
-              `Cập nhật danh mục "${cat.categoryName}" (${cat.categoryCode}) thành công (HTTP 200)`
+            toast.success(
+              `Cập nhật danh mục "${cat.categoryName}" thành công`
             )
           } else {
-            showToast(
+            toast.success(
               `Đã chuyển trạng thái danh mục ${cat.categoryCode} → ${cat.status}`
             )
           }
@@ -875,15 +887,15 @@ export function InventoryPage() {
         onSaved={(brand, mode) => {
           setReloadTick((t) => t + 1)
           if (mode === 'create') {
-            showToast(
-              `Thêm thương hiệu "${brand.brandName}" (${brand.brandCode}) thành công (HTTP 201)`
+            toast.success(
+              `Thêm thương hiệu "${brand.brandName}" thành công`
             )
           } else if (mode === 'update') {
-            showToast(
-              `Cập nhật thương hiệu "${brand.brandName}" (${brand.brandCode}) thành công (HTTP 200)`
+            toast.success(
+              `Cập nhật thương hiệu "${brand.brandName}" thành công`
             )
           } else {
-            showToast(
+            toast.success(
               `Đã chuyển trạng thái thương hiệu ${brand.brandCode} → ${brand.status}`
             )
           }
@@ -902,7 +914,6 @@ export function InventoryPage() {
                 </h3>
                 <p className="text-[11px] text-[#7c6356] mt-0.5">
                   Xem danh sách, chi tiết, cập nhật, ngừng sử dụng và khôi phục
-                  (UC-PROD-11 đến UC-PROD-20)
                 </p>
               </div>
               <button
@@ -936,32 +947,19 @@ export function InventoryPage() {
                   onChange={(e) => setDirStatus(e.target.value)}
                   className="rounded-xl bg-white border border-[#e7d6cb] px-3 py-1.5 text-xs font-bold text-[#221712] outline-none"
                 >
-                  <option value="ALL">Tất cả (ACTIVE & INACTIVE)</option>
-                  <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
-                  <option value="INACTIVE">Ngừng sử dụng (INACTIVE)</option>
+                  <option value="ALL">Tất cả </option>
+                  <option value="ACTIVE">Đang hoạt động </option>
+                  <option value="INACTIVE">Ngừng sử dụng </option>
                 </select>
               </div>
             </div>
-
-            {dirError && (
-              <div className="mx-6 mt-4 rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-xs font-semibold text-red-800 flex items-center justify-between">
-                <span>{dirError}</span>
-                <button
-                  type="button"
-                  onClick={() => setDirError(null)}
-                  className="text-[11px] font-bold text-red-700 hover:underline cursor-pointer"
-                >
-                  Đóng
-                </button>
-              </div>
-            )}
 
             <div className="p-6 overflow-y-auto grid md:grid-cols-2 gap-6 text-xs">
               {/* Column 1: Categories (UC-PROD-11..15) */}
               <div>
                 <div className="flex items-center justify-between pb-2.5 border-b border-[#f1e4dc]">
                   <span className="font-extrabold uppercase text-[#8c673a]">
-                    Danh mục ngành hàng (UC-PROD-11..15)
+                    Danh mục ngành hàng
                   </span>
                   <button
                     type="button"
@@ -975,11 +973,10 @@ export function InventoryPage() {
                   {categories.map((cat) => (
                     <div
                       key={cat.categoryCode}
-                      className={`rounded-2xl border p-3.5 flex items-start justify-between gap-3 transition ${
-                        cat.status === 'INACTIVE'
-                          ? 'bg-zinc-50 border-zinc-200 opacity-75'
-                          : 'bg-[#fcf7f4] border-[#ebd9ce]'
-                      }`}
+                      className={`rounded-2xl border p-3.5 flex items-start justify-between gap-3 transition ${cat.status === 'INACTIVE'
+                        ? 'bg-zinc-50 border-zinc-200 opacity-75'
+                        : 'bg-[#fcf7f4] border-[#ebd9ce]'
+                        }`}
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -990,11 +987,10 @@ export function InventoryPage() {
                             {cat.categoryCode}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              cat.status === 'ACTIVE'
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-zinc-200 text-zinc-700'
-                            }`}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${cat.status === 'ACTIVE'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-zinc-200 text-zinc-700'
+                              }`}
                           >
                             {cat.status}
                           </span>
@@ -1010,7 +1006,7 @@ export function InventoryPage() {
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          title="Xem chi tiết & Cập nhật danh mục (UC-PROD-12, UC-PROD-13)"
+                          title="Xem chi tiết & Cập nhật danh mục"
                           onClick={() => handleOpenEditCategory(cat)}
                           className="p-2 rounded-xl bg-white border border-[#e5d2c6] hover:bg-[#f6eae2] text-[#6d4934] cursor-pointer"
                         >
@@ -1020,7 +1016,7 @@ export function InventoryPage() {
                         {cat.status === 'ACTIVE' ? (
                           <button
                             type="button"
-                            title="Ngừng sử dụng danh mục (UC-PROD-14)"
+                            title="Ngừng sử dụng danh mục"
                             onClick={() => handleToggleCategoryStatus(cat)}
                             className="p-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 cursor-pointer"
                           >
@@ -1029,7 +1025,7 @@ export function InventoryPage() {
                         ) : (
                           <button
                             type="button"
-                            title="Khôi phục danh mục (UC-PROD-15)"
+                            title="Khôi phục danh mục"
                             onClick={() => handleToggleCategoryStatus(cat)}
                             className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 cursor-pointer"
                           >
@@ -1046,7 +1042,7 @@ export function InventoryPage() {
               <div>
                 <div className="flex items-center justify-between pb-2.5 border-b border-[#f1e4dc]">
                   <span className="font-extrabold uppercase text-[#8c673a]">
-                    Thương hiệu phân phối (UC-PROD-16..20)
+                    Thương hiệu phân phối
                   </span>
                   <button
                     type="button"
@@ -1060,11 +1056,10 @@ export function InventoryPage() {
                   {brands.map((b) => (
                     <div
                       key={b.brandCode}
-                      className={`rounded-2xl border p-3.5 flex items-start justify-between gap-3 transition ${
-                        b.status === 'INACTIVE'
-                          ? 'bg-zinc-50 border-zinc-200 opacity-75'
-                          : 'bg-[#fcf7f4] border-[#ebd9ce]'
-                      }`}
+                      className={`rounded-2xl border p-3.5 flex items-start justify-between gap-3 transition ${b.status === 'INACTIVE'
+                        ? 'bg-zinc-50 border-zinc-200 opacity-75'
+                        : 'bg-[#fcf7f4] border-[#ebd9ce]'
+                        }`}
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -1075,11 +1070,10 @@ export function InventoryPage() {
                             {b.brandCode}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              b.status === 'ACTIVE'
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-zinc-200 text-zinc-700'
-                            }`}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${b.status === 'ACTIVE'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-zinc-200 text-zinc-700'
+                              }`}
                           >
                             {b.status}
                           </span>
@@ -1095,7 +1089,7 @@ export function InventoryPage() {
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          title="Xem chi tiết & Cập nhật thương hiệu (UC-PROD-17, UC-PROD-18)"
+                          title="Xem chi tiết & Cập nhật thương hiệu"
                           onClick={() => handleOpenEditBrand(b)}
                           className="p-2 rounded-xl bg-white border border-[#e5d2c6] hover:bg-[#f6eae2] text-[#6d4934] cursor-pointer"
                         >
@@ -1105,7 +1099,7 @@ export function InventoryPage() {
                         {b.status === 'ACTIVE' ? (
                           <button
                             type="button"
-                            title="Ngừng sử dụng thương hiệu (UC-PROD-19)"
+                            title="Ngừng sử dụng thương hiệu"
                             onClick={() => handleToggleBrandStatus(b)}
                             className="p-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 cursor-pointer"
                           >
@@ -1114,7 +1108,7 @@ export function InventoryPage() {
                         ) : (
                           <button
                             type="button"
-                            title="Khôi phục thương hiệu (UC-PROD-20)"
+                            title="Khôi phục thương hiệu"
                             onClick={() => handleToggleBrandStatus(b)}
                             className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 cursor-pointer"
                           >

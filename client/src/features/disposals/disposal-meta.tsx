@@ -19,6 +19,8 @@ export const REASON_LABEL: Record<DisposalReasonCode, string> = {
   DAMAGED: 'Hư hỏng',
   RECALL: 'Thu hồi',
   RETURN_DEFECT: 'Hàng lỗi trả NCC',
+  RETURN_WRONG_PRODUCT: 'Giao sai sản phẩm',
+  RETURN_RECALL: 'Hàng thu hồi theo lô của NCC',
   TESTER_USE: 'Dùng làm tester',
 }
 
@@ -26,7 +28,7 @@ export const REASON_LABEL: Record<DisposalReasonCode, string> = {
 export const REASONS_BY_TYPE: Record<DisposalIssueType, DisposalReasonCode[]> = {
   DESTROY: ['EXPIRED', 'NEAR_EXPIRY', 'DAMAGED', 'RECALL'],
   TESTER: ['TESTER_USE'],
-  RETURN_TO_SUPPLIER: ['RETURN_DEFECT', 'DAMAGED', 'RECALL'],
+  RETURN_TO_SUPPLIER: ['RETURN_DEFECT', 'RETURN_WRONG_PRODUCT', 'RETURN_RECALL'],
 }
 
 const STATUS: Record<DisposalStatus, { tone: StatusTone; label: string }> = {

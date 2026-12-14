@@ -6,6 +6,8 @@ import type {
   CreateBrandRequest,
   CreateCategoryRequest,
   CreateProductRequest,
+  DeactivateProductPayload,
+  DeactivateProductResult,
   GetBrandsParams,
   GetCategoriesParams,
   GetProductsParams,
@@ -45,6 +47,11 @@ function productBody(payload: UpdateProductRequest) {
     barcode: payload.barcode?.trim() || undefined,
     packagingDetail: payload.packagingDetail,
     shelfLifeMonths: payload.shelfLifeMonths,
+    shelfLifeValue: payload.shelfLifeValue,
+    shelfLifeUnit: payload.shelfLifeUnit,
+    expiryWarningDays: payload.expiryWarningDays,
+    expiryWarningValue: payload.expiryWarningValue,
+    expiryWarningUnit: payload.expiryWarningUnit,
     description: payload.description,
   }
 }
@@ -75,8 +82,11 @@ export const productsService = {
   },
 
   /** PROD-01: PATCH /products/{sku}/deactivate */
-  deactivateProduct(sku: string): Promise<ApiSuccessResponse<StatusChange<'sku', 'DISCONTINUED'>>> {
-    return send('PATCH', `/products/${seg(sku)}/deactivate`)
+  deactivateProduct(
+    sku: string,
+    payload?: DeactivateProductPayload
+  ): Promise<ApiSuccessResponse<DeactivateProductResult>> {
+    return send('PATCH', `/products/${seg(sku)}/deactivate`, payload)
   },
 
   /** PROD-01: PATCH /products/{sku}/restore */

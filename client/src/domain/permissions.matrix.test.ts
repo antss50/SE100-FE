@@ -74,6 +74,13 @@ const MATRIX: MatrixRow[] = [
     CASHIER: NONE,
   },
   {
+    uc: 'STK-TRANSFER Điều chuyển kho/kệ (✔ 👁 ✔ —)',
+    ADMIN: ['STOCK_TRANSFER_VIEW', 'STOCK_TRANSFER_CREATE'],
+    STORE_MANAGER: ['STOCK_TRANSFER_VIEW'],
+    INVENTORY_STAFF: ['STOCK_TRANSFER_VIEW', 'STOCK_TRANSFER_CREATE'],
+    CASHIER: NONE,
+  },
+  {
     uc: 'SUPP-01 Quản lý NCC (✔ ✔ — —)',
     ADMIN: ['SUPPLIER_MANAGE'],
     STORE_MANAGER: ['SUPPLIER_MANAGE'],

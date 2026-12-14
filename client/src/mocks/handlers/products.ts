@@ -1,9 +1,11 @@
 import { z } from 'zod'
+import { hasPermission } from '../../domain/permissions'
 import type { BrandItem, CategoryItem, ProductImageItem, ProductItem } from '../../types/api'
 import { normalizeProductImages } from '../../utils/product'
 import type { MockTransaction } from '../db'
 import { MockHttpError, keywordOf, notFound, ok, paginate, parseBody, sameText } from '../http'
 import type { MockRoute } from '../router'
+import { disposeProductStockForDeactivate } from './disposals'
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_FILES_PER_UPLOAD = 5
@@ -17,13 +19,18 @@ const productFields = {
   brandCode: z.string().trim().min(1, 'Vui lòng chọn thương hiệu'),
   unit: z.string().trim().min(1, 'Vui lòng nhập đơn vị tính'),
   volume: z.string().trim().optional(),
-  skinType: z.enum(skinTypes).optional(),
+  skinType: z.union([z.enum(skinTypes), z.array(z.enum(skinTypes)).min(1)]).optional(),
   retailPrice: z.number({ error: 'Giá bán phải là số' }).positive('Giá bán phải lớn hơn 0'),
   taxRate: z.number({ error: 'Thuế suất phải là số' }).min(0, 'Thuế suất không được âm'),
   minStockAlert: z.number().int().min(0).optional(),
   barcode: z.string().trim().optional(),
   packagingDetail: z.string().optional(),
-  shelfLifeMonths: z.number().int().positive().optional(),
+  shelfLifeMonths: z.number().int().positive().nullable().optional(),
+  shelfLifeValue: z.number().int().positive().nullable().optional(),
+  shelfLifeUnit: z.enum(['days', 'months', 'years']).nullable().optional(),
+  expiryWarningDays: z.number().int().min(0).max(3650).optional(),
+  expiryWarningValue: z.number().int().min(0).optional(),
+  expiryWarningUnit: z.enum(['days', 'months', 'years']).optional(),
   description: z.string().optional(),
 }
 
@@ -33,6 +40,12 @@ const createProductSchema = z.object({
   images: z.array(z.string()).optional(),
 })
 const updateProductSchema = z.object(productFields)
+const destroyForDeactivateSchema = z.object({
+  reasonCode: z.enum(['EXPIRED', 'NEAR_EXPIRY', 'DAMAGED', 'RECALL'], {
+    error: 'Vui lòng chọn mã lý do xuất hủy hợp lệ',
+  }),
+  reason: z.string().trim().min(1, 'Vui lòng nhập diễn giải lý do xuất hủy'),
+})
 
 const codeNameSchema = (codeKey: 'categoryCode' | 'brandCode', nameKey: 'categoryName' | 'brandName') => ({
   create: z.object({
@@ -52,8 +65,16 @@ function withNames(db: MockTransaction, p: ProductItem): ProductItem {
   const cat = db.read('categories').find((c) => c.categoryCode === p.categoryCode)
   const brand = db.read('brands').find((b) => b.brandCode === p.brandCode)
   const images = normalizeProductImages(p.images, p.imageUrl)
+  const batches = db.read('batches').filter((b) => b.productId === p.id)
+  const quantity = batches.reduce((n, b) => n + b.onHandQty, 0)
+  const warehouseQuantity = batches.reduce((n, b) => n + b.warehouseQty, 0)
   return {
     ...p,
+    currentStock: quantity,
+    warehouseQuantity,
+    displayQuantity: quantity - warehouseQuantity,
+    // Dữ liệu đã có trước khi thêm trường này được đọc như cấu hình 60 ngày.
+    expiryWarningDays: p.expiryWarningDays ?? 60,
     categoryName: cat?.categoryName ?? p.categoryCode,
     brandName: brand?.brandName ?? p.brandCode,
     images,
@@ -175,6 +196,11 @@ const productRoutes: MockRoute[] = [
         imageUrl: images[0]?.url ?? null,
         packagingDetail: input.packagingDetail,
         shelfLifeMonths: input.shelfLifeMonths,
+        shelfLifeValue: input.shelfLifeValue,
+        shelfLifeUnit: input.shelfLifeUnit,
+        expiryWarningDays: input.expiryWarningDays ?? 60,
+        expiryWarningValue: input.expiryWarningValue,
+        expiryWarningUnit: input.expiryWarningUnit,
         description: input.description,
         status: 'ACTIVE',
       }
@@ -198,7 +224,20 @@ const productRoutes: MockRoute[] = [
         skinType: input.skinType ?? target.skinType,
         minStockAlert: input.minStockAlert ?? target.minStockAlert,
         packagingDetail: input.packagingDetail ?? target.packagingDetail,
-        shelfLifeMonths: input.shelfLifeMonths ?? target.shelfLifeMonths,
+        shelfLifeMonths: input.shelfLifeMonths,
+        shelfLifeValue: input.shelfLifeValue === undefined
+          ? input.shelfLifeMonths !== undefined ? null : target.shelfLifeValue
+          : input.shelfLifeValue,
+        shelfLifeUnit: input.shelfLifeUnit === undefined
+          ? input.shelfLifeMonths !== undefined ? null : target.shelfLifeUnit
+          : input.shelfLifeUnit,
+        expiryWarningDays: input.expiryWarningDays ?? target.expiryWarningDays ?? 60,
+        expiryWarningValue: input.expiryWarningValue === undefined
+          ? input.expiryWarningDays !== undefined ? undefined : target.expiryWarningValue
+          : input.expiryWarningValue,
+        expiryWarningUnit: input.expiryWarningUnit === undefined
+          ? input.expiryWarningDays !== undefined ? undefined : target.expiryWarningUnit
+          : input.expiryWarningUnit,
         description: input.description ?? target.description,
       })
       db.touch('products')
@@ -209,10 +248,46 @@ const productRoutes: MockRoute[] = [
     method: 'PATCH',
     path: '/products/:sku/deactivate',
     permission: 'PRODUCT_MANAGE',
-    handler: ({ db, params }) => {
+    handler: ({ db, params, body, permissions, user, now }) => {
       const target = findProduct(db, params.sku)
       if ((target.currentStock ?? 0) > 0) {
-        throw new MockHttpError(409, 'PROD_HAS_STOCK', 'Sản phẩm còn tồn kho, không thể ngừng kinh doanh')
+        const rawDisposal =
+          body && typeof body === 'object' && 'disposal' in body
+            ? (body as { disposal?: unknown }).disposal
+            : undefined
+        if (!rawDisposal) {
+          throw new MockHttpError(409, 'PROD_HAS_STOCK', 'Sản phẩm còn tồn kho, không thể ngừng kinh doanh')
+        }
+        const disposalInput = parseBody(destroyForDeactivateSchema, rawDisposal)
+        const canApprove = hasPermission(permissions, 'STOCK_DISPOSAL_APPROVE')
+        const canCreate = hasPermission(permissions, 'STOCK_DISPOSAL_CREATE')
+        if (!canApprove && !canCreate) {
+          throw new MockHttpError(
+            403,
+            'AUTH_FORBIDDEN',
+            'Bạn không có quyền lập hoặc duyệt phiếu xuất hủy để xử lý tồn kho'
+          )
+        }
+        const disposalResult = disposeProductStockForDeactivate(db, {
+          product: target,
+          reasonCode: disposalInput.reasonCode,
+          reason: disposalInput.reason,
+          canApprove,
+          user,
+          now,
+        })
+        const message =
+          disposalResult.disposalStatus === 'APPROVED'
+            ? `Đã xuất hủy tồn kho (${disposalResult.disposalCode}) và ngừng kinh doanh sản phẩm`
+            : `Đã lập phiếu xuất hủy ${disposalResult.disposalCode} chờ Quản lý duyệt; sản phẩm sẽ tự động ngừng kinh doanh sau khi duyệt`
+        return ok(
+          {
+            sku: target.sku,
+            status: target.status,
+            ...disposalResult,
+          },
+          message
+        )
       }
       target.status = 'DISCONTINUED'
       db.touch('products')

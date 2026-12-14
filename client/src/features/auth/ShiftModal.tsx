@@ -12,10 +12,7 @@ import { getErrorMessage } from '../../utils/error'
 import { formatCurrency, formatDateTime } from '../../utils/format'
 
 const schema = z.object({
-  openingCash: z
-    .number({ error: 'Nhập số tiền đầu ca' })
-    .int('Số tiền phải là số nguyên')
-    .min(0, 'Số tiền đầu ca không được âm'),
+  openingCash: z.number({ error: 'Nhập số tiền đầu ca' }).int('Số tiền phải là số nguyên').min(0, 'Số tiền đầu ca không được âm'),
 })
 type FormValues = z.infer<typeof schema>
 
@@ -110,11 +107,12 @@ export function ShiftModal() {
         <form id="open-shift-form" onSubmit={handleSubmit((v) => mutation.mutate(v))} noValidate>
           <Input
             label="Tiền mặt đầu ca (đ)"
-            type="number"
-            min={0}
+            type="text"
+            inputMode="numeric"
+            formatThousands
             required
             error={errors.openingCash?.message}
-            {...register('openingCash', { valueAsNumber: true })}
+            {...register('openingCash')}
           />
         </form>
       ) : (

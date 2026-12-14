@@ -29,6 +29,9 @@ export interface OrderLine {
   lotCode: string
   expDate: string
   quantity: number
+  stockLocation?: 'WAREHOUSE' | 'DISPLAY' | 'MIXED'
+  warehouseBefore?: number
+  displayBefore?: number
   unitPrice: number
   costPrice: number
   taxRate: number
@@ -48,6 +51,7 @@ export interface CartItemInput {
   productId: number
   quantity: number
   batchId?: number | null
+  takeFromDisplay?: boolean
 }
 
 export interface CartInput {
@@ -73,6 +77,7 @@ export interface OrderRecord {
   orderPromotionId: number | null
   orderPromotionName: string | null
   voucherCode: string | null
+  /** Tổng giá niêm yết trước giảm; Tổng tiền hàng trên UI = tổng lineTotal. */
   subtotalAmount: number
   lineDiscountAmount: number
   tierDiscountAmount: number
@@ -82,6 +87,8 @@ export interface OrderRecord {
   discountAmount: number
   taxAmount: number
   totalAmount: number
+  /** Chênh lệch do làm tròn số tiền khách trả bằng tiền mặt. */
+  roundingAdjustment?: number
   exchangeReturnId: number | null
   exchangeCreditAmount: number
   paymentMethod: PaymentMethod | null
@@ -94,7 +101,7 @@ export interface OrderRecord {
   pointsEarned: number
   lines: OrderLine[]
   /** Chỉ đơn nháp. */
-  draftCart: CartInput | null
+  draftCart: (CartInput & { amountReceived?: number | null }) | null
 }
 
 /** Danh sách đơn: bỏ dòng chi tiết cho nhẹ. */
@@ -116,6 +123,8 @@ export interface QuoteLine {
   sku: string
   productName: string
   quantity: number
+  warehouseQty: number
+  displayQty: number
   unitPrice: number
   lineType: OrderLineType
   linePromotionId: number | null
@@ -137,6 +146,7 @@ export interface QuoteIssue {
 
 export interface OrderQuote {
   lines: QuoteLine[]
+  /** Tổng giá niêm yết trước giảm; Tổng tiền hàng trên UI = tổng lineTotal. */
   subtotalAmount: number
   lineDiscountAmount: number
   tierDiscountAmount: number
@@ -176,16 +186,33 @@ export interface GetOrdersParams {
   pageSize?: number
 }
 
+export type PriceSortOrder = 'asc' | 'desc' | ''
+
+export interface PosProductsParams {
+  keyword?: string
+  code?: string
+  categoryCode?: string
+  brandCode?: string
+  nearExpiry?: boolean
+  priceSort?: PriceSortOrder
+  page?: number
+  pageSize?: number
+}
+
 /** Sản phẩm bán được trên POS (tồn bán được, không lộ onHand/blocked/giá vốn). */
 export interface PosProduct {
   id: number
   sku: string
   barcode: string | null
   productName: string
+  brandCode?: string | null
   brandName: string | null
+  categoryCode?: string | null
   categoryName: string | null
   retailPrice: number
   sellableQty: number
+  warehouseQty: number
+  displayQty: number
   /** Lô FEFO đầu tiên (hạn gần nhất). */
   firstLotCode: string | null
   firstLotExpDate: string | null
@@ -197,6 +224,8 @@ export interface PosLot {
   lotCode: string
   expDate: string
   sellableQty: number
+  warehouseQty: number
+  displayQty: number
   nearExpiry: boolean
 }
 
@@ -277,6 +306,8 @@ export interface ReturnOrderRecord {
   returnReason: ReturnReason
   returnNote: string | null
   totalRefundAmount: number
+  /** Chênh lệch do làm tròn số tiền hoàn bằng tiền mặt. */
+  roundingAdjustment?: number
   refundMethod: RefundMethod
   pointsRevoked: number
   status: 'COMPLETED' | 'CANCELLED'
@@ -299,6 +330,7 @@ export interface ReturnQuoteRequest {
   originalOrderId: number
   reason: ReturnReason
   items: ReturnItemInput[]
+  refundMethod?: RefundMethod
 }
 
 export interface ReturnQuote {
@@ -311,6 +343,7 @@ export interface ReturnQuote {
     productName: string
   }[]
   totalRefund: number
+  roundingAdjustment?: number
   pointsRevoked: number
   messages: string[]
   /** Hình thức hoàn thực tế sau khi xét két (luật 23). */
@@ -341,6 +374,8 @@ export interface ReturnableOrder {
 export interface GetReturnsParams {
   keyword?: string
   reason?: ReturnReason | 'ALL'
+  fromDate?: string
+  toDate?: string
   page?: number
   pageSize?: number
 }

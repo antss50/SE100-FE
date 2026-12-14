@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { daysUntilExpiry, sellableQty } from '../../domain/stock/batch'
+import { expiryStatusForProduct, sellableQty } from '../../domain/stock/batch'
 import type { CartInput, OrderRecord, PosLot, PosProduct } from '../../types/pos'
 import type { MockTransaction } from '../db'
 import { MockHttpError, keywordOf, notFound, ok, paginate, parseBody } from '../http'
@@ -8,7 +8,7 @@ import type { MockUser } from '../seed/users'
 import { currentShiftOf, completeSale, exchangeCreditOf, nextOrderCode } from '../sales-complete'
 import { isPosSellable, priceCart, sellableBatches, sellableTotal } from '../sales-engine'
 import { amountDueOf, toOrderListItem, toReturnListItem } from '../sales-views'
-import { expiryWarningDays, todayOf } from '../stock-ledger'
+import { displayAvailable, todayOf, warehouseAvailable } from '../stock-ledger'
 import { toIsoLocal } from '../time'
 
 const cartSchema = z.object({
@@ -18,6 +18,7 @@ const cartSchema = z.object({
         productId: z.number().int(),
         quantity: z.number().int().positive('Số lượng phải lớn hơn 0'),
         batchId: z.number().int().nullish(),
+        takeFromDisplay: z.boolean().optional(),
       })
     )
     .default([]),
@@ -29,6 +30,10 @@ const cartSchema = z.object({
 
 const completeSchema = cartSchema.extend({
   paymentMethod: z.enum(['CASH', 'BANK_TRANSFER', 'CARD'], { error: 'Chọn phương thức thanh toán' }),
+  amountReceived: z.number().min(0).nullish(),
+  draftId: z.number().int().nullish(),
+})
+const draftSchema = cartSchema.extend({
   amountReceived: z.number().min(0).nullish(),
   draftId: z.number().int().nullish(),
 })
@@ -52,18 +57,24 @@ function toPosProduct(db: MockTransaction, productId: number, now: Date): PosPro
   const total = sellableTotal(db, p.id, now)
   if (total <= 0) return null
   const today = todayOf(now)
+  const cat = db.read('categories').find((c) => c.categoryCode === p.categoryCode)
+  const brand = db.read('brands').find((b) => b.brandCode === p.brandCode)
   return {
     id: p.id,
     sku: p.sku,
     barcode: p.barcode ?? null,
     productName: p.productName,
-    brandName: p.brandName ?? null,
-    categoryName: p.categoryName ?? null,
+    brandCode: p.brandCode ?? null,
+    brandName: p.brandName ?? brand?.brandName ?? null,
+    categoryCode: p.categoryCode ?? null,
+    categoryName: p.categoryName ?? cat?.categoryName ?? null,
     retailPrice: p.retailPrice,
     sellableQty: total,
+    warehouseQty: lots.reduce((n, b) => n + warehouseAvailable(b), 0),
+    displayQty: lots.reduce((n, b) => n + displayAvailable(b), 0),
     firstLotCode: lots[0]?.lotCode ?? null,
     firstLotExpDate: lots[0]?.expDate ?? null,
-    nearExpiry: lots[0] ? daysUntilExpiry(lots[0].expDate, today) <= expiryWarningDays(db) : false,
+    nearExpiry: lots[0] ? expiryStatusForProduct(lots[0].expDate, today, p) === 'NEAR_EXPIRY' : false,
   }
 }
 
@@ -76,7 +87,7 @@ function findOrder(db: MockTransaction, id: string): OrderRecord {
 /** Lưu hoặc cập nhật đơn nháp của thu ngân (dùng cả cho seed đơn mẫu). */
 export function saveDraft(
   db: MockTransaction,
-  input: CartInput & { draftId?: number | null },
+  input: CartInput & { amountReceived?: number | null; draftId?: number | null },
   user: MockUser,
   now: Date
 ): { record: OrderRecord; existed: boolean } {
@@ -89,12 +100,13 @@ export function saveDraft(
   if (input.draftId && !existing) {
     throw new MockHttpError(409, 'POS_DRAFT_NOT_FOUND', 'Đơn nháp không còn tồn tại hoặc đã được xử lý')
   }
-  const cart: CartInput = {
-    items: input.items.map((i) => ({ productId: i.productId, quantity: i.quantity, batchId: i.batchId ?? null })),
+  const cart: CartInput & { amountReceived?: number | null } = {
+    items: input.items.map((i) => ({ productId: i.productId, quantity: i.quantity, batchId: i.batchId ?? null, takeFromDisplay: i.takeFromDisplay })),
     customerId: input.customerId,
     voucherCode: input.voucherCode,
     pointsRequested: input.pointsRequested,
     exchangeReturnId: input.exchangeReturnId ?? null,
+    amountReceived: input.amountReceived ?? null,
   }
   const record: OrderRecord = {
     id: existing?.id ?? db.nextSeq('order', orders.reduce((m, o) => Math.max(m, o.id), 0) + 1),
@@ -144,14 +156,39 @@ export const orderRoutes: MockRoute[] = [
     handler: ({ db, query, now }) => {
       const kw = keywordOf(query)
       const code = (query.get('code') ?? '').trim().toLowerCase()
-      const items = db
+      const categoryCode = (query.get('categoryCode') ?? query.get('category') ?? '').trim()
+      const brandCode = (query.get('brandCode') ?? query.get('brand') ?? '').trim()
+      const nearExpiryParam = query.get('nearExpiry')
+      const nearExpiryOnly = nearExpiryParam === 'true' || nearExpiryParam === '1'
+      const priceSort = (query.get('priceSort') ?? query.get('sortPrice') ?? '').trim().toLowerCase()
+
+      let items = db
         .read('products')
         .filter((p) => {
           if (code) return (p.barcode ?? '').toLowerCase() === code || p.sku.toLowerCase() === code
+          if (categoryCode && categoryCode !== 'ALL') {
+            const cat = db.read('categories').find((c) => c.categoryCode === p.categoryCode)
+            if (p.categoryCode !== categoryCode && cat?.categoryName !== categoryCode) return false
+          }
+          if (brandCode && brandCode !== 'ALL') {
+            const b = db.read('brands').find((x) => x.brandCode === p.brandCode)
+            if (p.brandCode !== brandCode && b?.brandName !== brandCode) return false
+          }
           return !kw || p.sku.toLowerCase().includes(kw) || p.productName.toLowerCase().includes(kw) || (p.barcode ?? '').includes(kw)
         })
         .map((p) => (p.id === undefined ? null : toPosProduct(db, p.id, now)))
         .filter((p): p is PosProduct => p !== null)
+
+      if (nearExpiryOnly) {
+        items = items.filter((p) => p.nearExpiry)
+      }
+
+      if (priceSort === 'asc') {
+        items.sort((a, b) => a.retailPrice - b.retailPrice)
+      } else if (priceSort === 'desc') {
+        items.sort((a, b) => b.retailPrice - a.retailPrice)
+      }
+
       return ok(paginate(items, query, 24), 'Lấy sản phẩm bán hàng thành công')
     },
   },
@@ -162,13 +199,15 @@ export const orderRoutes: MockRoute[] = [
     handler: ({ db, params, now }) => {
       const productId = Number(params.id)
       const today = todayOf(now)
-      const warning = expiryWarningDays(db)
+      const product = db.read('products').find((p) => p.id === productId)
       const lots: PosLot[] = sellableBatches(db, productId, now).map((b) => ({
         batchId: b.id,
         lotCode: b.lotCode,
         expDate: b.expDate,
         sellableQty: sellableQty(b, today),
-        nearExpiry: daysUntilExpiry(b.expDate, today) <= warning,
+        warehouseQty: warehouseAvailable(b),
+        displayQty: displayAvailable(b),
+        nearExpiry: expiryStatusForProduct(b.expDate, today, product) === 'NEAR_EXPIRY',
       }))
       return ok(lots, 'Lấy danh sách lô bán được thành công')
     },
@@ -214,7 +253,7 @@ export const orderRoutes: MockRoute[] = [
     path: '/orders/drafts',
     permission: 'POS_CHECKOUT',
     handler: ({ db, body, user, now, permissions }) => {
-      const input = parseBody(cartSchema.extend({ draftId: z.number().int().nullish() }), body)
+      const input = parseBody(draftSchema, body)
       assertCartPermissions(input, permissions)
       if (!user) throw new MockHttpError(401, 'AUTH_UNAUTHORIZED', 'Phiên đăng nhập không hợp lệ')
       const { record, existed } = saveDraft(db, input, user, now)

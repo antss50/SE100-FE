@@ -99,6 +99,17 @@ test('VD4: combo tách giá theo tỷ lệ giá niêm yết, cộng voucher %', 
   expect(d.lineTotal).toBe(190_000);
 });
 
+test('voucher giữ số lẻ đến đồng trong báo giá, không làm tròn đến 1.000đ', () => {
+  const oddProducts = new Map(products);
+  oddProducts.set(7, product(7, 123_456, 40_000));
+  const voucher: Promotion = { ...base, id: 110, name: 'LE10', type: 'VOUCHER', voucherCode: 'LE10',
+    discountType: 'PERCENT', discountValue: 10 };
+  const r = run([[7, 1]], { products: oddProducts, voucherCode: 'LE10' }, [voucher]);
+  expect(r.subtotalAmount).toBe(123_456);
+  expect(r.orderDiscountAmount).toBe(12_346);
+  expect(r.totalAmount).toBe(111_110);
+});
+
 test('VD5: dùng điểm, trả B vì lỗi → hoàn 190.500, không voucher bù, thu hồi 18 điểm', () => {
   const r = run([[A, 1], [B, 1]], { customer: vang, pointsRequested: 500 });
   expect(r.pointsDiscountAmount).toBe(50_000);

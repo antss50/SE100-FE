@@ -30,6 +30,9 @@ const PurchaseOrderFormPage = lazyNamed(() => import('../features/purchase-order
 const PurchaseOrderDetailPage = lazyNamed(() => import('../features/purchase-orders/PurchaseOrderDetailPage'), 'PurchaseOrderDetailPage')
 const StockPage = lazyNamed(() => import('../features/stock/StockPage'), 'StockPage')
 const StockBatchDetailPage = lazyNamed(() => import('../features/stock/StockBatchDetailPage'), 'StockBatchDetailPage')
+const TransfersPage = lazyNamed(() => import('../features/stock/TransfersPage'), 'TransfersPage')
+const TransferDetailPage = lazyNamed(() => import('../features/stock/TransfersPage'), 'TransferDetailPage')
+const TransferCreatePage = lazyNamed(() => import('../features/stock/TransferCreatePage'), 'TransferCreatePage')
 const InventoryChecksListPage = lazyNamed(() => import('../features/inventory-checks/InventoryChecksListPage'), 'InventoryChecksListPage')
 const InventoryCheckCreatePage = lazyNamed(() => import('../features/inventory-checks/InventoryCheckCreatePage'), 'InventoryCheckCreatePage')
 const InventoryCheckDetailPage = lazyNamed(() => import('../features/inventory-checks/InventoryCheckDetailPage'), 'InventoryCheckDetailPage')
@@ -60,6 +63,7 @@ const PAGES: Record<string, ComponentType> = {
   '/rbac': RbacPage,
   '/suppliers': SuppliersListPage,
   '/stock': StockPage,
+  '/transfers': TransfersPage,
   '/inventory-checks': InventoryChecksListPage,
   '/disposals': DisposalsListPage,
   '/purchase-orders': PurchaseOrdersListPage,
@@ -79,7 +83,10 @@ const SUB_ROUTES: { path: string; permission: PermissionRequirement; element: Re
   { path: 'purchase-orders/:purchaseOrderId/edit', permission: 'STOCK_IMPORT_CREATE', element: <PurchaseOrderFormPage /> },
   { path: 'purchase-orders/:purchaseOrderId', permission: 'STOCK_IMPORT_VIEW', element: <PurchaseOrderDetailPage /> },
   { path: 'stock/:batchId', permission: ['STOCK_VIEW', 'STOCK_EXPIRY_VIEW'], element: <StockBatchDetailPage /> },
-  { path: 'inventory-checks/new', permission: 'STOCK_CHECK_CREATE', element: <InventoryCheckCreatePage /> },
+  { path: 'transfers/new', permission: 'STOCK_TRANSFER_CREATE', element: <TransferCreatePage /> },
+  { path: 'transfers/:transferId', permission: 'STOCK_TRANSFER_VIEW', element: <TransferDetailPage /> },
+  { path: 'inventory-checks/new', permission: 'STOCK_ADJUST_APPROVE', element: <InventoryCheckCreatePage /> },
+  { path: 'inventory-checks/:checkId/edit', permission: 'STOCK_ADJUST_APPROVE', element: <InventoryCheckCreatePage /> },
   { path: 'inventory-checks/:checkId', permission: 'STOCK_CHECK_VIEW', element: <InventoryCheckDetailPage /> },
   { path: 'disposals/new', permission: 'STOCK_DISPOSAL_CREATE', element: <DisposalCreatePage /> },
   { path: 'disposals/:disposalId', permission: 'STOCK_DISPOSAL_VIEW', element: <DisposalDetailPage /> },

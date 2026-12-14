@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, X } from 'lucide-react'
+import { Check, Printer, X } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useCan } from '../../app/usePermission'
@@ -10,6 +10,7 @@ import { disposalsService } from '../../services/disposals.service'
 import type { DisposalLine } from '../../types/inventory'
 import { getErrorMessage } from '../../utils/error'
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '../../utils/format'
+import { printDocument } from '../../utils/print-document'
 import { DisposalStatusBadge, ISSUE_TYPE_LABEL, REASON_LABEL } from './disposal-meta'
 
 function Info({ label, value }: { label: string; value: string }) {
@@ -39,6 +40,8 @@ export function DisposalDetailPage() {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.disposals.all })
     void queryClient.invalidateQueries({ queryKey: queryKeys.stock.all })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.pos.all })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.catalog.all })
   }
   const approve = useMutation({
     mutationFn: () => disposalsService.approve(Number(disposalId)),
@@ -81,7 +84,6 @@ export function DisposalDetailPage() {
     },
     { key: 'exp', header: 'Hạn sử dụng', render: (l) => formatDate(l.expDate) },
     { key: 'qty', header: 'SL xuất', align: 'right', render: (l) => <span className="font-semibold">{formatNumber(l.quantity)}</span> },
-    { key: 'blocked', header: 'Cách ly thêm khi lập', align: 'right', render: (l) => formatNumber(l.blockedAddedQty) },
     { key: 'cost', header: 'Giá vốn lô', align: 'right', render: (l) => (l.unitCost === null ? '—' : formatCurrency(l.unitCost)) },
     { key: 'note', header: 'Ghi chú', render: (l) => l.itemReason ?? '—' },
   ]
@@ -93,7 +95,16 @@ export function DisposalDetailPage() {
         title={`Phiếu ${ISSUE_TYPE_LABEL[disposal.issueType].toLowerCase()} ${disposal.disposalCode}`}
         description="Xem xét đề nghị, đối chiếu lô trước khi phê duyệt."
         breadcrumbs={[{ label: 'Xuất hủy & Xuất đặc biệt', to: '/disposals' }, { label: disposal.disposalCode }]}
-        actions={<DisposalStatusBadge status={disposal.status} />}
+        actions={<><DisposalStatusBadge status={disposal.status} /><Button variant="secondary" icon={<Printer className="size-4" aria-hidden="true" />} onClick={() => {
+          if (!printDocument({
+            title: `Phiếu ${ISSUE_TYPE_LABEL[disposal.issueType].toLowerCase()}`, code: disposal.disposalCode,
+            details: [['Trạng thái', disposal.status === 'APPROVED' ? 'Đã duyệt' : disposal.status === 'REJECTED' ? 'Đã từ chối' : 'Chờ duyệt'], ['Lý do', REASON_LABEL[disposal.reasonCode]], ['Người lập', disposal.requestedByName], ['Ngày lập', formatDateTime(disposal.createdAt)], ['Người duyệt / từ chối', disposal.approvedByName], ['Ngày duyệt / từ chối', disposal.approvedAt ? formatDateTime(disposal.approvedAt) : '—']],
+            columns: ['Sản phẩm / SKU', 'Lô', 'HSD', 'SL xuất', 'Giá vốn lô', 'Ghi chú'],
+            rows: disposal.lines.map((line) => [`${line.productName} / ${line.sku}`, line.lotCode, formatDate(line.expDate), formatNumber(line.quantity), line.unitCost === null ? '—' : formatCurrency(line.unitCost), line.itemReason]),
+            totals: [['Tổng xuất', `${formatNumber(disposal.totalQuantity)} sản phẩm`], ['Tổng giá trị vốn', disposal.totalCost === null ? 'Chốt khi duyệt' : formatCurrency(disposal.totalCost)]],
+            notes: [['Diễn giải', disposal.reason], ...(disposal.rejectReason ? [['Lý do từ chối', disposal.rejectReason] as [string, string]] : [])],
+          })) toast.error('Không in được phiếu. Vui lòng thử lại.')
+        }}>In phiếu</Button></>}
       />
 
       <section className="rounded-2xl border border-line bg-white p-5">
@@ -115,6 +126,16 @@ export function DisposalDetailPage() {
       {waiting && (
         <div className="rounded-xl border border-warning/30 bg-warning-soft p-3 text-sm text-warning">
           Chờ duyệt: hàng đã được cách ly nhưng chưa ghi nhận giảm tồn. Duyệt sẽ trừ tồn thực tế; từ chối sẽ trả lại phần cách ly.
+          {(disposal.discontinueProductIds?.length ?? 0) > 0 && (
+            <span className="mt-1 block font-semibold">
+              Phiếu xuất hủy này đi kèm yêu cầu ngừng kinh doanh sản phẩm: ngay sau khi duyệt, sản phẩm hết tồn sẽ tự động chuyển sang trạng thái Ngừng kinh doanh.
+            </span>
+          )}
+        </div>
+      )}
+      {disposal.status === 'APPROVED' && (disposal.discontinueProductIds?.length ?? 0) > 0 && (
+        <div className="rounded-xl border border-info/30 bg-info-soft p-3 text-sm text-info">
+          Phiếu xuất hủy đã được duyệt và sản phẩm liên quan đã tự động chuyển sang trạng thái Ngừng kinh doanh.
         </div>
       )}
       {disposal.status === 'REJECTED' && disposal.rejectReason && (

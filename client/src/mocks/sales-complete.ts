@@ -1,6 +1,7 @@
 import { splitByBatches } from '../domain/pricing'
 import type { CustomerItem } from '../types/api'
 import type { CashierShift, CompleteOrderRequest, OrderLine, OrderRecord } from '../types/pos'
+import { settlementAmount } from '../utils/format'
 import { writeAudit } from './audit'
 import type { MockTransaction } from './db'
 import { MockHttpError } from './http'
@@ -73,14 +74,16 @@ export function completeSale(
     throw new MockHttpError(422, 'POS_POINTS_EXCEED_LIMIT', 'Số điểm dùng vượt mức tối đa cho phép của đơn')
   }
 
+  const due = settlementAmount(quote.amountDue, input.paymentMethod)
+  const roundingAdjustment = due - quote.amountDue
   let received: number | null = null
   let change: number | null = null
   if (input.paymentMethod === 'CASH') {
     received = input.amountReceived ?? 0
-    if (received < quote.amountDue) {
+    if (received < due) {
       throw new MockHttpError(422, 'POS_CASH_INSUFFICIENT', 'Khách đưa thiếu tiền, không thể hoàn tất đơn')
     }
-    change = received - quote.amountDue
+    change = received - due
   }
 
   const products = db.read('products')
@@ -97,10 +100,16 @@ export function completeSale(
     )
     for (const part of parts) {
       const batch = findBatchById(db, part.batchId)
-      assertBatchNotLocked(batch)
+      const stockLocation = input.items.find((item) => item.productId === line.productId)?.takeFromDisplay === undefined
+        ? batch.lockedByCheckId ? 'DISPLAY' : batch.displayLockedByCheckId ? 'WAREHOUSE' : 'MIXED'
+        : input.items.find((item) => item.productId === line.productId)?.takeFromDisplay ? 'DISPLAY' : 'WAREHOUSE'
+      assertBatchNotLocked(batch, stockLocation)
+      const warehouseBefore = batch.warehouseQty
+      const displayBefore = batch.onHandQty - batch.warehouseQty
       applyStockChange(db, {
         batch,
         change: -part.quantity,
+        location: stockLocation,
         referenceType: 'SALE',
         referenceId: orderId,
         reason: line.lineType === 'GIFT' ? `Bán hàng ${orderCode} (quà tặng)` : `Bán hàng ${orderCode}`,
@@ -116,6 +125,9 @@ export function completeSale(
         lotCode: batch.lotCode,
         expDate: batch.expDate,
         quantity: part.quantity,
+        stockLocation,
+        warehouseBefore,
+        displayBefore,
         unitPrice: part.unitPrice,
         costPrice: batch.costPrice,
         taxRate: product.taxRate,
@@ -155,7 +167,8 @@ export function completeSale(
     pointsDiscountAmount: pricing.pointsDiscountAmount,
     discountAmount: pricing.discountAmount,
     taxAmount: pricing.taxAmount,
-    totalAmount: pricing.totalAmount,
+    totalAmount: pricing.totalAmount + roundingAdjustment,
+    roundingAdjustment,
     exchangeReturnId: input.exchangeReturnId ?? null,
     exchangeCreditAmount: credit,
     paymentMethod: input.paymentMethod,

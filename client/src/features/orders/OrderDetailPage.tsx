@@ -101,6 +101,7 @@ export function OrderDetailPage() {
                     <p className="text-xs text-muted">
                       {l.sku} · Lô {l.lotCode} · HSD {formatDate(l.expDate)}
                     </p>
+                    {l.stockLocation && <p className="text-xs text-muted">Lấy từ {l.stockLocation === 'DISPLAY' ? 'kệ trưng bày' : l.stockLocation === 'WAREHOUSE' ? 'kho' : 'kho / kệ'} · Trước bán: kho {l.warehouseBefore ?? '—'}, kệ {l.displayBefore ?? '—'}</p>}
                   </td>
                   <td className="px-2 py-3 text-right">{l.quantity}</td>
                   <td className="px-2 py-3 text-right">{formatCurrency(l.unitPrice)}</td>
@@ -129,12 +130,16 @@ export function OrderDetailPage() {
         <aside className="space-y-4">
           <section className="space-y-2 rounded-2xl border border-line bg-white p-4">
             <h2 className="text-base font-bold text-ink">Tổng kết thanh toán</h2>
-            {summaryRow('Tạm tính', order.subtotalAmount)}
+            {summaryRow('Giá niêm yết', order.subtotalAmount)}
             {summaryRow('T1 · Khuyến mãi dòng hàng', order.lineDiscountAmount, true)}
             {summaryRow('T2 · Hạng thẻ', order.tierDiscountAmount, true)}
             {summaryRow(`T3 · ${order.orderPromotionName ?? 'Giảm hóa đơn'}`, order.orderDiscountAmount, true)}
             {summaryRow(`T4 · ${order.pointsUsed} điểm`, order.pointsDiscountAmount, true)}
+            {summaryRow('Tổng tiền hàng', order.lines.length > 0
+              ? order.lines.reduce((sum, line) => sum + line.lineTotal, 0)
+              : order.totalAmount - (order.roundingAdjustment ?? 0))}
             {order.exchangeCreditAmount > 0 && summaryRow('Trừ giá trị hàng đổi', order.exchangeCreditAmount, true)}
+            {(order.roundingAdjustment ?? 0) !== 0 && summaryRow('Điều chỉnh làm tròn tiền mặt', order.roundingAdjustment ?? 0)}
             <div className="flex justify-between border-t border-line pt-3">
               <span className="font-bold">Tổng thanh toán</span>
               <span className="text-xl font-extrabold text-accent">{formatCurrency(due)}</span>

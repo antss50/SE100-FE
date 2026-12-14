@@ -1,6 +1,8 @@
 // Đợt test 1 (GĐ2 bán hàng): ca, POS, thanh toán, đổi trả qua apiRequest + mock.
 // Viết từ luật: QUY_TAC_NGHIEP_VU 9-23, 34-41, 47; KHUYEN_MAI.md; API-CONTRACT mục POS.
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { PosProduct } from '../types/pos'
+import { roundVnd1000 } from '../utils/format'
 import { expectFail, fails, freshDb, get, loginAs, peek, post, put, send, type Page } from '../test/api-helpers'
 
 interface Alloc {
@@ -10,6 +12,7 @@ interface Alloc {
 }
 interface Quote {
   lines: { productId: number; quantity: number; lineTotal: number; allocations: Alloc[] }[]
+  subtotalAmount: number
   totalAmount: number
   amountDue: number
   discountAmount: number
@@ -24,6 +27,9 @@ interface Order {
   id: number
   status: string
   totalAmount: number
+  subtotalAmount: number
+  roundingAdjustment?: number
+  changeDue?: number | null
   amountDue?: number
   pointsEarned: number
   lines: { id: number; productId: number; quantity: number; lineTotal: number; batchId: number }[]
@@ -83,7 +89,7 @@ describe('POS-01/05 ca bán hàng', () => {
     await expectFail('/shifts/open', post({ openingCash: 0 }), 403, 'AUTH_FORBIDDEN')
   })
 
-  it('chốt ca chặn khi còn đơn nháp (luật 36); lệch tiền bắt buộc giải trình (luật 37)', async () => {
+  it('chốt ca chặn khi còn đơn nháp ; lệch tiền bắt buộc giải trình (luật 37)', async () => {
     await loginAs('cashier01')
     const shift = await openShift(1_000_000)
     const draft = await send<Order>('/orders/drafts', post({ items: [{ productId: 5, quantity: 1 }] }))
@@ -165,6 +171,41 @@ describe('POS-02 FEFO', () => {
     }
   })
 
+  it('POS lọc theo danh mục, brand, HSD cận hạn và sắp xếp giá', async () => {
+    // Lọc theo danh mục
+    const catList = await get<Page<PosProduct>>('/pos/products?categoryCode=CAT_SKINCARE')
+    expect(catList.items.length).toBeGreaterThan(0)
+    for (const p of catList.items) {
+      expect(p.categoryCode === 'CAT_SKINCARE' || p.categoryName?.includes('Serum')).toBe(true)
+    }
+
+    // Lọc theo brand
+    const brandList = await get<Page<PosProduct>>('/pos/products?brandCode=EL')
+    expect(brandList.items.length).toBeGreaterThan(0)
+    for (const p of brandList.items) {
+      expect(p.brandCode === 'EL' || p.brandName === 'Estée Lauder').toBe(true)
+    }
+
+    // Lọc cận hạn
+    const nearExpiryList = await get<Page<PosProduct>>('/pos/products?nearExpiry=true')
+    expect(nearExpiryList.items.length).toBeGreaterThan(0)
+    for (const p of nearExpiryList.items) {
+      expect(p.nearExpiry).toBe(true)
+    }
+
+    // Sắp xếp giá tăng dần
+    const ascList = await get<Page<PosProduct>>('/pos/products?priceSort=asc&pageSize=50')
+    for (let i = 1; i < ascList.items.length; i++) {
+      expect(ascList.items[i].retailPrice).toBeGreaterThanOrEqual(ascList.items[i - 1].retailPrice)
+    }
+
+    // Sắp xếp giá giảm dần
+    const descList = await get<Page<PosProduct>>('/pos/products?priceSort=desc&pageSize=50')
+    for (let i = 1; i < descList.items.length; i++) {
+      expect(descList.items[i].retailPrice).toBeLessThanOrEqual(descList.items[i - 1].retailPrice)
+    }
+  })
+
   it('đổi lô tay khác lô FEFO đầu → ghi audit OVERRIDE_FEFO', async () => {
     await cash({ items: [{ productId: 3, quantity: 1, batchId: 16 }] })
     await loginAs('admin')
@@ -206,6 +247,40 @@ describe('POS-03 thanh toán', () => {
       'POS_CASH_INSUFFICIENT'
     )
     expect((await batchOnHand(15)).onHandQty).toBe(b0.onHandQty)
+  })
+
+  it('chỉ làm tròn tiền mặt khi chốt đơn; tổng tiền hàng và chuyển khoản giữ nguyên', async () => {
+    const customer = await customerOf('KH0001')
+    const cart: Cart = { items: [{ productId: 5, quantity: 1 }], customerId: customer.id, pointsRequested: 1 }
+    const q = await quote(cart)
+    expect(q.amountDue % 1000).not.toBe(0)
+    const cashDue = roundVnd1000(q.amountDue)
+    await expectFail('/orders/complete', post({ ...cart, paymentMethod: 'CASH', amountReceived: cashDue - 1 }), 422, 'POS_CASH_INSUFFICIENT')
+    const cashOrder = await cash(cart, cashDue)
+    expect(cashOrder.subtotalAmount).toBe(q.subtotalAmount)
+    expect(cashOrder.totalAmount).toBe(cashDue)
+    expect(cashOrder.roundingAdjustment).toBe(cashDue - q.amountDue)
+    expect(cashOrder.changeDue).toBe(0)
+
+    const bankOrder = await send<Order>('/orders/complete', post({ ...cart, paymentMethod: 'BANK_TRANSFER' }))
+    expect(bankOrder.subtotalAmount).toBe(q.subtotalAmount)
+    expect(bankOrder.totalAmount).toBe(q.totalAmount)
+    expect(bankOrder.roundingAdjustment).toBe(0)
+  })
+
+  it('có voucher vẫn báo giá gốc và chuyển khoản không làm tròn', async () => {
+    const customer = await customerOf('KH0001')
+    const cart: Cart = { items: [{ productId: 2, quantity: 1 }], customerId: customer.id, voucherCode: 'GIAM100', pointsRequested: 1 }
+    const q = await quote(cart)
+    expect(q.orderDiscountAmount).toBe(100_000)
+    expect(q.lines.reduce((sum, line) => sum + line.lineTotal, 0)).toBe(q.totalAmount)
+    expect(q.amountDue).toBe(q.totalAmount)
+    expect(q.amountDue % 1000).not.toBe(0)
+    const bankOrder = await send<Order>('/orders/complete', post({ ...cart, paymentMethod: 'BANK_TRANSFER' }))
+    expect(bankOrder.totalAmount).toBe(q.amountDue)
+    expect(bankOrder.roundingAdjustment).toBe(0)
+    const cashOrder = await cash(cart, roundVnd1000(q.amountDue))
+    expect(cashOrder.totalAmount).toBe(roundVnd1000(q.amountDue))
   })
 
   it('giỏ rỗng → 422; phương thức thanh toán lạ → 400', async () => {
@@ -274,16 +349,43 @@ describe('POS-04 đổi trả', () => {
     await openShift(0)
   })
 
+  it('lọc phiếu theo ngày lập, tính cả hai đầu khoảng trước khi phân trang', async () => {
+    await loginAs('manager01')
+    const all = await get<Page<{ id: number; createdAt: string }>>('/returns?pageSize=100')
+    expect(all.items.length).toBeGreaterThan(0)
+    const day = all.items[0].createdAt.slice(0, 10)
+    const filtered = await get<Page<{ id: number; createdAt: string }>>(`/returns?fromDate=${day}&toDate=${day}&pageSize=100`)
+    expect(filtered.items.map((item) => item.id)).toEqual(
+      all.items.filter((item) => item.createdAt.slice(0, 10) === day).map((item) => item.id)
+    )
+    expect(filtered.totalItems).toBe(filtered.items.length)
+    expect((await get<Page<{ id: number }>>('/returns?fromDate=2100-01-01')).totalItems).toBe(0)
+  })
+
   it('hàng lỗi: hoàn theo lineTotal đã lưu, nhập lại kho và cách ly (blocked tăng), két đủ hoàn tiền mặt', async () => {
     const o = await sell({ items: [{ productId: 3, quantity: 3 }] })
     const ln = o.lines[0]
     const b0 = await batchOnHand(ln.batchId)
     const r = await ret(o.id, 'DEFECTIVE', [{ orderDetailId: ln.id, quantity: 1, condition: 'DAMAGED_OR_OPENED' }])
-    expect(Math.abs(r.totalRefundAmount - ln.lineTotal / 3)).toBeLessThanOrEqual(1)
+    expect(r.totalRefundAmount).toBe(roundVnd1000(Math.round(ln.lineTotal / 3)))
     expect(r.refundMethod).toBe('CASH')
     const b1 = await batchOnHand(ln.batchId)
     expect(b1.onHandQty).toBe(b0.onHandQty + 1)
     expect(b1.blockedQty).toBe(b0.blockedQty + 1)
+  })
+
+  it('báo giá và hoàn chuyển khoản giữ số lẻ; hoàn tiền mặt làm tròn tổng tiền hoàn', async () => {
+    const o = await sell({ items: [{ productId: 3, quantity: 3 }] })
+    const item = { orderDetailId: o.lines[0].id, quantity: 1, condition: 'DAMAGED_OR_OPENED' }
+    const base = { originalOrderId: o.id, reason: 'DEFECTIVE', items: [item] }
+    const bankQuote = await send<{ totalRefund: number; roundingAdjustment: number }>('/returns/quote', post({ ...base, refundMethod: 'BANK_TRANSFER' }))
+    const cashQuote = await send<{ totalRefund: number; roundingAdjustment: number }>('/returns/quote', post({ ...base, refundMethod: 'CASH' }))
+    expect(bankQuote.totalRefund).toBe(Math.round(o.lines[0].lineTotal / 3))
+    expect(bankQuote.roundingAdjustment).toBe(0)
+    expect(cashQuote.totalRefund).toBe(roundVnd1000(bankQuote.totalRefund))
+    expect(cashQuote.roundingAdjustment).toBe(cashQuote.totalRefund - bankQuote.totalRefund)
+    const r = await ret(o.id, 'DEFECTIVE', [item], 'BANK_TRANSFER')
+    expect(r.totalRefundAmount).toBe(bankQuote.totalRefund)
   })
 
   it('đổi ý: hàng đã mở seal → 422 RET_SEAL_BROKEN; còn nguyên seal → EXCHANGE, nhập lại kho không cách ly', async () => {

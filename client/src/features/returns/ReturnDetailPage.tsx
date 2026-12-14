@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { Lock } from 'lucide-react'
+import { Lock, Printer } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { ErrorState, LoadingState, PageHeader, StatusBadge } from '../../components/ui'
+import { Button, ErrorState, LoadingState, PageHeader, StatusBadge, toast } from '../../components/ui'
 import { queryKeys } from '../../lib/query-keys'
 import { returnsService } from '../../services/returns.service'
 import { RETURN_REASON_LABELS } from '../../types/pos'
 import { getErrorMessage } from '../../utils/error'
 import { formatCurrency, formatDateTime } from '../../utils/format'
+import { printDocument } from '../../utils/print-document'
 import { REFUND_METHOD_LABELS } from './ReturnsListPage'
 
 /** POS-04: chi tiết phiếu trả. Phiếu đã hoàn tất không sửa, không xóa (luật 41). */
@@ -26,6 +27,16 @@ export function ReturnDetailPage() {
         title={r.returnCode}
         description={`Lập lúc ${formatDateTime(r.createdAt)} bởi ${r.processedByName}`}
         breadcrumbs={[{ label: 'Bán hàng & POS' }, { label: 'Đổi trả hàng', to: '/returns' }, { label: r.returnCode }]}
+        actions={<Button variant="secondary" icon={<Printer className="size-4" aria-hidden="true" />} onClick={() => {
+          if (!printDocument({
+            title: 'Phiếu đổi trả', code: r.returnCode,
+            details: [['Trạng thái', r.status === 'COMPLETED' ? 'Hoàn tất' : 'Đã hủy'], ['Ngày lập', formatDateTime(r.createdAt)], ['Người xử lý', r.processedByName], ['Hóa đơn gốc', r.originalOrderCode], ['Lý do', RETURN_REASON_LABELS[r.returnReason]], ['Hình thức', REFUND_METHOD_LABELS[r.refundMethod]]],
+            columns: ['Sản phẩm', 'Lô', 'Loại dòng', 'SL', 'Tình trạng', 'Tiền'],
+            rows: r.lines.map((line) => [line.productName, line.lotCode, line.lineKind === 'RETURN' ? 'Nhận hàng về' : 'Trừ giá trị quà', line.quantity, line.lineKind === 'RETURN' ? (line.itemCondition === 'INTACT' ? 'Còn nguyên seal' : 'Đã mở / hư hỏng') : '—', formatCurrency(line.refundAmount)]),
+            totals: [[r.refundMethod === 'EXCHANGE' ? 'Giá trị quy đổi' : 'Tiền hoàn', formatCurrency(r.totalRefundAmount)], ['Điểm thu hồi', r.pointsRevoked]],
+            notes: [['Ghi chú', r.returnNote], ...(r.roundingAdjustment ? [['Điều chỉnh làm tròn', formatCurrency(r.roundingAdjustment)] as [string, string]] : []), ...(r.exchangeOrderCode ? [['Đơn mua hàng đổi', r.exchangeOrderCode] as [string, string]] : [])],
+          })) toast.error('Không in được phiếu. Vui lòng thử lại.')
+        }}>In phiếu</Button>}
       />
       <p className="inline-flex items-center gap-1 text-xs text-muted">
         <Lock className="size-3.5" aria-hidden="true" />
@@ -51,6 +62,9 @@ export function ReturnDetailPage() {
           <p className="text-xl font-extrabold text-accent">{formatCurrency(r.totalRefundAmount)}</p>
         </div>
       </section>
+      {(r.roundingAdjustment ?? 0) !== 0 && (
+        <p className="text-sm text-muted">Điều chỉnh làm tròn tiền mặt: {formatCurrency(r.roundingAdjustment ?? 0)}</p>
+      )}
       {r.returnNote && <p className="rounded-2xl border border-line bg-white p-4 text-sm">Ghi chú: {r.returnNote}</p>}
       <section className="overflow-x-auto rounded-2xl border border-line bg-white">
         <table className="w-full text-sm">

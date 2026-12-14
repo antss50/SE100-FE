@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Plus, ScanLine } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Button,
   ConfirmDialog,
@@ -30,6 +30,7 @@ import {
   type PurchaseOrderFormValues,
 } from './purchase-order-form'
 import { PurchaseWarningList, usePurchaseWarnings } from './PurchaseWarnings'
+import { SupplierFormModal } from '../suppliers/SupplierFormModal'
 
 const DEFAULT_VALUES: PurchaseOrderFormValues = { supplierId: '', supplierInvoiceNo: '', note: '', lines: [EMPTY_LINE] }
 
@@ -38,10 +39,14 @@ export function PurchaseOrderFormPage() {
   const { purchaseOrderId } = useParams()
   const editingId = purchaseOrderId ? Number(purchaseOrderId) : null
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const scanRef = useRef<HTMLInputElement>(null)
   const [scanValue, setScanValue] = useState('')
   const [confirmValues, setConfirmValues] = useState<PurchaseOrderFormValues | null>(null)
+  const [supplierFormOpen, setSupplierFormOpen] = useState(false)
+  const prefillProductId = (location.state as { prefillProductId?: number } | null)?.prefillProductId
+  const prefillApplied = useRef(false)
   /** Khóa idempotency cố định cho phiếu này: bấm xác nhận nhiều lần không cộng tồn nhiều lần (luật 30). */
   const idempotencyKey = useRef(crypto.randomUUID())
   /** Phiếu đã lưu trong phiên (để lần lưu sau là sửa, không tạo phiếu mới). */
@@ -67,18 +72,32 @@ export function PurchaseOrderFormPage() {
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<PurchaseOrderFormValues>({ resolver: zodResolver(purchaseOrderFormSchema), defaultValues: DEFAULT_VALUES })
-  const { fields, append, remove } = useFieldArray({ control, name: 'lines' })
+  const { fields, append, insert, remove } = useFieldArray({ control, name: 'lines' })
   const lines = useWatch({ control, name: 'lines' })
 
   useEffect(() => {
     if (orderQuery.data) reset(fromOrder(orderQuery.data.data))
   }, [orderQuery.data, reset])
 
+  // Tự động điền sản phẩm hết tồn được chuyển nhanh từ trang sản phẩm vào dòng đầu tiên
+  useEffect(() => {
+    if (editingId !== null || prefillApplied.current || !prefillProductId || products.length === 0) return
+    if (products.some((p) => p.id === prefillProductId)) {
+      setValue('lines.0.productId', String(prefillProductId), { shouldDirty: true })
+      prefillApplied.current = true
+    }
+  }, [editingId, prefillProductId, products, setValue])
+
   const lineInputs = useMemo(() => toLineInputs(lines ?? []), [lines])
   const warnings = usePurchaseWarnings(lineInputs).data ?? []
   const lineTotals = lineInputs.map((l) => l.quantity * l.unitCost)
+  const distinctProductCount = useMemo(
+    () => new Set(lineInputs.filter((l) => l.productId > 0).map((l) => l.productId)).size,
+    [lineInputs]
+  )
   const totalQty = lineInputs.reduce((n, l) => n + l.quantity, 0)
   const totalAmount = lineTotals.reduce((n, v) => n + v, 0)
   const existingLots = (orderQuery.data?.data.lines ?? []).map((l) => Boolean(l.existingBatch))
@@ -129,6 +148,18 @@ export function PurchaseOrderFormPage() {
   })
   const busy = draftMutation.isPending || confirmMutation.isPending || confirmMutation.isSuccess
 
+  const addProductLot = (productIdStr: string) => {
+    const currentLines = lines ?? []
+    const lastMatchIdx = currentLines.map((l) => l.productId).lastIndexOf(productIdStr)
+    if (lastMatchIdx >= 0) {
+      insert(lastMatchIdx + 1, { ...EMPTY_LINE, productId: productIdStr })
+    } else if (currentLines.length === 1 && !currentLines[0]?.productId) {
+      setValue('lines.0.productId', productIdStr, { shouldValidate: true, shouldDirty: true })
+    } else {
+      append({ ...EMPTY_LINE, productId: productIdStr })
+    }
+  }
+
   const scan = () => {
     const code = scanValue.trim().toLowerCase()
     if (!code) return
@@ -137,7 +168,7 @@ export function PurchaseOrderFormPage() {
       toast.error(`Không tìm thấy sản phẩm với mã "${scanValue.trim()}"`)
       return
     }
-    append({ ...EMPTY_LINE, productId: String(product.id) })
+    addProductLot(String(product.id))
     setScanValue('')
   }
 
@@ -173,6 +204,15 @@ export function PurchaseOrderFormPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Select
                 label="Nhà cung cấp"
+                labelAction={
+                  <button
+                    type="button"
+                    onClick={() => setSupplierFormOpen(true)}
+                    className="text-[11px] font-bold text-[#9a462d] hover:underline"
+                  >
+                    + Thêm nhà cung cấp
+                  </button>
+                }
                 required
                 placeholder="Chọn nhà cung cấp đang hợp tác"
                 options={supplierOptions}
@@ -217,11 +257,20 @@ export function PurchaseOrderFormPage() {
             </div>
             <PurchaseOrderLinesEditor
               fields={fields}
+              watchedLines={lines ?? []}
               products={products}
               register={register}
               errors={errors}
               lineTotals={lineTotals}
               existingLots={existingLots}
+              onProductGroupChange={(indices, productId) => {
+                for (const idx of indices) {
+                  setValue(`lines.${idx}.productId`, productId, { shouldValidate: true, shouldDirty: true })
+                }
+              }}
+              onAddLotForProduct={(productId, afterIndex) => {
+                insert(afterIndex + 1, { ...EMPTY_LINE, productId })
+              }}
               onRemove={remove}
             />
             {typeof errors.lines?.message === 'string' && (
@@ -235,6 +284,10 @@ export function PurchaseOrderFormPage() {
         <aside className="h-fit space-y-4 rounded-2xl border border-line bg-white p-5">
           <h2 className="text-sm font-bold text-ink">Tóm tắt phiếu</h2>
           <dl className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-muted">Tổng số sản phẩm</dt>
+              <dd className="font-semibold">{formatNumber(distinctProductCount)}</dd>
+            </div>
             <div className="flex justify-between">
               <dt className="text-muted">Tổng số dòng lô</dt>
               <dd className="font-semibold">{formatNumber(fields.length)}</dd>
@@ -281,6 +334,11 @@ export function PurchaseOrderFormPage() {
         loading={confirmMutation.isPending}
         onConfirm={() => confirmValues && confirmMutation.mutate(confirmValues)}
         onCancel={() => setConfirmValues(null)}
+      />
+      <SupplierFormModal
+        open={supplierFormOpen}
+        onClose={() => setSupplierFormOpen(false)}
+        onSaved={(supplier) => setValue('supplierId', String(supplier.id), { shouldValidate: true, shouldDirty: true })}
       />
     </form>
   )

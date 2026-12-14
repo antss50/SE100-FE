@@ -10,7 +10,7 @@ import { ordersService } from '../../services/orders.service'
 import { shiftsService } from '../../services/shifts.service'
 import type { CartInput, OrderRecord, PosProduct } from '../../types/pos'
 import { getErrorMessage } from '../../utils/error'
-import { formatDateTime } from '../../utils/format'
+import { formatDateTime, settlementAmount } from '../../utils/format'
 import { CartPanel } from './components/CartPanel'
 import { CustomerPanel } from './components/CustomerPanel'
 import { DraftsModal } from './components/DraftsModal'
@@ -18,15 +18,6 @@ import { PaymentPanel } from './components/PaymentPanel'
 import { ProductSearchPanel } from './components/ProductSearchPanel'
 import { ReceiptModal } from './components/ReceiptModal'
 import { usePosStore } from './pos-store'
-
-const SHORTCUTS = [
-  ['F1', 'Tìm hàng'],
-  ['F2', 'Quét barcode'],
-  ['F3', 'Khách hàng'],
-  ['F4', 'Đổi trả'],
-  ['F8', 'Chốt ca'],
-  ['F9', 'Hoàn tất'],
-] as const
 
 /** POS-02, POS-03, CUS-04, PROM-03: màn thu ngân. Giá, khuyến mãi, lô FEFO do máy chủ tính; màn này chỉ giữ giỏ hàng nháp. */
 export function PosPage() {
@@ -95,7 +86,10 @@ export function PosPage() {
   })
 
   const saveDraft = useMutation({
-    mutationFn: () => ordersService.saveDraft({ ...cart, draftId }),
+    mutationFn: () => {
+      const s = usePosStore.getState()
+      return ordersService.saveDraft({ ...cart, amountReceived: s.paymentMethod === 'CASH' ? Number(s.amountReceived) || 0 : null, draftId })
+    },
     onSuccess: (res) => {
       toast.success(`Đã lưu đơn nháp ${res.data.orderCode}`)
       usePosStore.getState().reset()
@@ -104,19 +98,39 @@ export function PosPage() {
     onError: (e) => toast.error(getErrorMessage(e)),
   })
 
-  const onAdd = useCallback(
-    (p: PosProduct) => {
-      addProduct(p.id, p.productName)
-    },
-    [addProduct]
-  )
+  const onAdd = useCallback(async (p: PosProduct): Promise<boolean> => {
+    try {
+      const response = await queryClient.fetchQuery({
+        queryKey: queryKeys.pos.lots(p.id),
+        queryFn: () => ordersService.posLots(p.id),
+        staleTime: 0,
+      })
+      const displayQty = response.data.reduce((sum, lot) => sum + lot.displayQty, 0)
+      const warehouseQty = response.data.reduce((sum, lot) => sum + lot.warehouseQty, 0)
+      const existing = usePosStore.getState().items.find((item) => item.productId === p.id)
+      const takeFromDisplay = existing?.takeFromDisplay ?? (displayQty > 0)
+      const available = takeFromDisplay ? displayQty : warehouseQty
+      if (available <= (existing?.quantity ?? 0)) {
+        toast.error(existing
+          ? `${p.productName}: không đủ hàng ${takeFromDisplay ? 'trên kệ' : 'trong kho'}. Hãy chủ động đổi vị trí lấy hàng hoặc giảm số lượng.`
+          : `${p.productName}: không còn hàng khả dụng để bán.`)
+        return false
+      }
+      addProduct(p.id, p.productName, 1, takeFromDisplay)
+      return true
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+      return false
+    }
+  }, [addProduct, queryClient])
 
-  const canComplete = !noShift && items.length > 0 && Boolean(quote) && quote!.issues.length === 0
+  const canComplete = !noShift && !quoteQuery.isFetching && items.length > 0 && Boolean(quote) && quote!.issues.length === 0
   const completeRef = useRef<() => void>(() => undefined)
   completeRef.current = () => {
     if (!canComplete || complete.isPending) return
     const s = usePosStore.getState()
-    if (s.paymentMethod === 'CASH' && (Number(s.amountReceived) || 0) < (quote?.amountDue ?? 0)) {
+    const effectiveDue = settlementAmount(quote?.amountDue ?? 0, s.paymentMethod)
+    if (s.paymentMethod === 'CASH' && (Number(s.amountReceived) || 0) < effectiveDue) {
       toast.error('Khách đưa thiếu tiền, chưa thể hoàn tất')
       return
     }
@@ -152,14 +166,6 @@ export function PosPage() {
             {draftId !== null && ' · đang sửa đơn nháp'}
           </p>
         </div>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Phím tắt">
-          {SHORTCUTS.map(([key, label]) => (
-            <li key={key} className="rounded-lg bg-card px-2 py-1 text-xs text-ink-soft">
-              <kbd className="mr-1 font-mono font-bold text-accent">{key}</kbd>
-              {label}
-            </li>
-          ))}
-        </ul>
         <Button variant="secondary" size="sm" icon={<FileClock className="size-4" aria-hidden="true" />} onClick={() => setShowDrafts(true)}>
           Đơn nháp{draftsCount > 0 ? ` (${draftsCount})` : ''}
         </Button>
@@ -187,9 +193,9 @@ export function PosPage() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <ProductSearchPanel searchRef={searchRef} scanRef={scanRef} disabled={noShift} onAdd={onAdd} />
-        <div className="space-y-4">
+        <div className="space-y-4 lg:sticky lg:top-4 self-start">
           <CustomerPanel phoneRef={phoneRef} quote={quote} disabled={noShift} />
-          <CartPanel quote={quote} disabled={noShift} />
+          <CartPanel quote={quoteQuery.isFetching ? undefined : quote} disabled={noShift} />
           <PaymentPanel
             quote={quote}
             quoting={quoteQuery.isFetching}

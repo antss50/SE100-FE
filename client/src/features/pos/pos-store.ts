@@ -13,16 +13,20 @@ interface PosState {
   exchangeReturnId: number | null
   paymentMethod: PaymentMethod
   amountReceived: string
-  addProduct: (productId: number, name: string, quantity?: number) => void
+  /** Id sản phẩm đang được chọn/focus (ở cả danh sách và giỏ hàng). */
+  selectedProductId: number | null
+  setSelectedProductId: (productId: number | null) => void
+  addProduct: (productId: number, name: string, quantity?: number, takeFromDisplay?: boolean) => void
   setQuantity: (productId: number, quantity: number) => void
   setBatch: (productId: number, batchId: number | null) => void
+  setTakeFromDisplay: (productId: number, value: boolean) => void
   removeProduct: (productId: number) => void
   setCustomer: (customerId: number | null) => void
   setVoucher: (code: string) => void
   setPoints: (points: number) => void
   setPayment: (method: PaymentMethod) => void
   setReceived: (value: string) => void
-  loadDraft: (cart: CartInput, draftId: number, names: Record<number, string>) => void
+  loadDraft: (cart: CartInput & { amountReceived?: number | null }, draftId: number, names: Record<number, string>) => void
   setDraftId: (id: number | null) => void
   startExchange: (returnId: number) => void
   reset: () => void
@@ -38,18 +42,23 @@ const INITIAL = {
   exchangeReturnId: null as number | null,
   paymentMethod: 'CASH' as PaymentMethod,
   amountReceived: '',
+  selectedProductId: null as number | null,
 }
 
 export const usePosStore = create<PosState>((set) => ({
   ...INITIAL,
-  addProduct: (productId, name, quantity = 1) =>
+  setSelectedProductId: (selectedProductId) => set({ selectedProductId }),
+  addProduct: (productId, name, quantity = 1, takeFromDisplay = true) =>
     set((s) => {
       const existing = s.items.find((i) => i.productId === productId)
+      const updatedItem = existing
+        ? { ...existing, quantity: existing.quantity + quantity }
+        : { productId, quantity, batchId: null, takeFromDisplay }
+      const remaining = s.items.filter((i) => i.productId !== productId)
       return {
+        selectedProductId: productId,
         names: { ...s.names, [productId]: name },
-        items: existing
-          ? s.items.map((i) => (i.productId === productId ? { ...i, quantity: i.quantity + quantity } : i))
-          : [...s.items, { productId, quantity, batchId: null }],
+        items: [updatedItem, ...remaining],
       }
     }),
   setQuantity: (productId, quantity) =>
@@ -57,7 +66,12 @@ export const usePosStore = create<PosState>((set) => ({
       items: quantity <= 0 ? s.items.filter((i) => i.productId !== productId) : s.items.map((i) => (i.productId === productId ? { ...i, quantity } : i)),
     })),
   setBatch: (productId, batchId) => set((s) => ({ items: s.items.map((i) => (i.productId === productId ? { ...i, batchId } : i)) })),
-  removeProduct: (productId) => set((s) => ({ items: s.items.filter((i) => i.productId !== productId) })),
+  setTakeFromDisplay: (productId, takeFromDisplay) => set((s) => ({ items: s.items.map((i) => (i.productId === productId ? { ...i, takeFromDisplay, batchId: null } : i)) })),
+  removeProduct: (productId) =>
+    set((s) => ({
+      items: s.items.filter((i) => i.productId !== productId),
+      selectedProductId: s.selectedProductId === productId ? null : s.selectedProductId,
+    })),
   setCustomer: (customerId) => set({ customerId, pointsRequested: 0, voucherCode: '' }),
   setVoucher: (voucherCode) => set({ voucherCode }),
   setPoints: (pointsRequested) => set({ pointsRequested }),
@@ -67,11 +81,12 @@ export const usePosStore = create<PosState>((set) => ({
     set({
       ...INITIAL,
       names,
-      items: cart.items,
+      items: cart.items.map((item) => ({ ...item, takeFromDisplay: item.takeFromDisplay ?? true })),
       customerId: cart.customerId,
       voucherCode: cart.voucherCode ?? '',
       pointsRequested: cart.pointsRequested,
       exchangeReturnId: cart.exchangeReturnId ?? null,
+      amountReceived: cart.amountReceived == null ? '' : String(cart.amountReceived),
       draftId,
     }),
   setDraftId: (draftId) => set({ draftId }),

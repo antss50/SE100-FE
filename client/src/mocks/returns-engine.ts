@@ -9,6 +9,7 @@ import type {
   ReturnableOrder,
 } from '../types/pos'
 import { daysUntilExpiry } from '../domain/stock/batch'
+import { settlementAmount } from '../utils/format'
 import type { MockTransaction } from './db'
 import { MockHttpError } from './http'
 import { buildUsageIndex, toDomainPromotions } from './promotion-engine'
@@ -74,7 +75,7 @@ export interface EvaluatedReturn {
  */
 export function evaluateReturn(
   db: MockTransaction,
-  req: ReturnQuoteRequest & { refundMethod?: RefundMethod },
+  req: ReturnQuoteRequest,
   shift: CashierShift | null,
   now: Date
 ): EvaluatedReturn {
@@ -144,14 +145,17 @@ export function evaluateReturn(
     throw new MockHttpError(422, 'RET_REFUND_NOT_ALLOWED', 'Khách đổi ý chỉ được đổi hàng, không hoàn tiền')
   }
   let cashShortfall = false
-  if (refundMethod === 'CASH' && shift && cashInDrawer(db, shift) < result.totalRefund) {
+  if (refundMethod === 'CASH' && shift && cashInDrawer(db, shift) < settlementAmount(result.totalRefund, 'CASH')) {
     refundMethod = 'BANK_TRANSFER'
     cashShortfall = true
   }
+  const totalRefund = settlementAmount(result.totalRefund, refundMethod)
+  const roundingAdjustment = totalRefund - result.totalRefund
   const names = new Map(order.lines.map((l) => [l.id, l.productName]))
   const quote: ReturnQuote = {
     lines: result.lines.map((l) => ({ ...l, productName: names.get(l.orderDetailId) ?? '' })),
-    totalRefund: result.totalRefund,
+    totalRefund,
+    roundingAdjustment,
     pointsRevoked: result.pointsRevoked,
     messages: result.messages,
     refundMethod,

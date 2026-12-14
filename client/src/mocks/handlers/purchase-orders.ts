@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { weightedAverageCost } from '../../domain/stock/batch'
+import { maxExpiryDateForProduct, weightedAverageCost } from '../../domain/stock/batch'
 import { collectPurchaseWarnings } from '../../domain/stock/purchase-warnings'
 import type { PurchaseOrder, PurchaseOrderDetail, PurchaseOrderLine, PurchaseWarning } from '../../types/stock'
 import type { MockTransaction } from '../db'
@@ -9,7 +9,6 @@ import { toDateOnly, toIsoLocal } from '../time'
 import {
   applyStockChange,
   assertBatchNotLocked,
-  expiryWarningDays,
   findBatchByLot,
   nextTableId,
   todayOf,
@@ -47,15 +46,18 @@ function findOrder(db: MockTransaction, id: string): PurchaseOrderDetail {
 }
 
 function toHeader(order: PurchaseOrderDetail): PurchaseOrder {
-  const { lines: _lines, ...header } = order
-  void _lines
-  return header
+  const { lines, ...header } = order
+  return {
+    ...header,
+    productCount: header.productCount ?? new Set(lines.map((l) => l.productId)).size,
+  }
 }
 
 /** Dòng của phiếu nháp kèm cờ lô đã có trong kho. */
 function withExistingFlags(db: MockTransaction, order: PurchaseOrderDetail): PurchaseOrderDetail {
   return {
     ...order,
+    productCount: order.productCount ?? new Set(order.lines.map((l) => l.productId)).size,
     lines: order.lines.map((l) => ({
       ...l,
       existingBatch: order.status === 'DRAFT' ? Boolean(findBatchByLot(db, l.productId, l.lotCode)) : undefined,
@@ -101,6 +103,10 @@ function buildLines(db: MockTransaction, input: OrderInput, today: string): Purc
     if (line.mfgDate && line.mfgDate > line.expDate) {
       throw new MockHttpError(422, 'STK_MFG_DATE_INVALID', `Dòng ${index + 1}: ngày sản xuất phải trước hạn dùng`)
     }
+    const maxAllowedExpiry = line.mfgDate ? maxExpiryDateForProduct(line.mfgDate, product) : undefined
+    if (maxAllowedExpiry && line.expDate > maxAllowedExpiry) {
+      throw new MockHttpError(422, 'STK_EXP_DATE_EXCEEDS_SHELF_LIFE', `Dòng ${index + 1}: HSD ${line.expDate} vượt quá hạn sử dụng tối đa (${product.shelfLifeValue ?? product.shelfLifeMonths} ${product.shelfLifeUnit ?? 'months'}) kể từ NSX ${line.mfgDate}`)
+    }
     return {
       id: 0,
       productId: product.id as number,
@@ -118,7 +124,7 @@ function buildLines(db: MockTransaction, input: OrderInput, today: string): Purc
 }
 
 function warningsFor(db: MockTransaction, lines: PurchaseOrderLine[], now: Date): PurchaseWarning[] {
-  return collectPurchaseWarnings(lines, db.read('batches'), todayOf(now), expiryWarningDays(db))
+  return collectPurchaseWarnings(lines, db.read('batches'), db.read('products'), todayOf(now))
 }
 
 function applyOrderFields(
@@ -136,6 +142,7 @@ function applyOrderFields(
   order.note = input.note || null
   order.lines = lines.map((l) => ({ ...l, id: ++lineId }))
   order.lineCount = order.lines.length
+  order.productCount = new Set(order.lines.map((l) => l.productId)).size
   order.totalQuantity = order.lines.reduce((n, l) => n + l.quantity, 0)
   order.totalAmount = order.lines.reduce((n, l) => n + l.lineTotal, 0)
 }
@@ -176,7 +183,7 @@ export const purchaseOrderRoutes: MockRoute[] = [
         const product = products.find((p) => p.id === l.productId)
         return { ...l, sku: product?.sku ?? '', productName: product?.productName ?? '' }
       })
-      const warnings = collectPurchaseWarnings(lines, db.read('batches'), todayOf(now), expiryWarningDays(db))
+      const warnings = collectPurchaseWarnings(lines, db.read('batches'), db.read('products'), todayOf(now))
       return ok(warnings, 'Kiểm tra cảnh báo thành công')
     },
   },
@@ -207,6 +214,7 @@ export const purchaseOrderRoutes: MockRoute[] = [
         createdAt: toIsoLocal(now),
         confirmedAt: null,
         lineCount: 0,
+        productCount: 0,
         totalQuantity: 0,
         lines: [],
       }
@@ -283,7 +291,7 @@ export const purchaseOrderRoutes: MockRoute[] = [
       for (const line of order.lines) {
         let batch = findBatchByLot(db, line.productId, line.lotCode)
         if (batch) {
-          assertBatchNotLocked(batch)
+          assertBatchNotLocked(batch, 'WAREHOUSE')
           if (batch.expDate !== line.expDate) {
             throw new MockHttpError(
               422,
@@ -301,6 +309,7 @@ export const purchaseOrderRoutes: MockRoute[] = [
             expDate: line.expDate,
             costPrice: line.unitCost,
             onHandQty: 0,
+            warehouseQty: 0,
             blockedQty: 0,
             lockedByCheckId: null,
             createdAt: toIsoLocal(now),
@@ -310,6 +319,7 @@ export const purchaseOrderRoutes: MockRoute[] = [
         applyStockChange(db, {
           batch,
           change: line.quantity,
+          location: 'WAREHOUSE',
           referenceType: 'PURCHASE',
           referenceId: order.id,
           reason: `Nhập kho theo phiếu ${order.poCode}`,
