@@ -7,6 +7,7 @@ const ALL_ITEMS = [
   'Sản phẩm & Danh mục',
   'Nhập hàng theo lô FEFO',
   'Tồn kho & Cận hạn',
+  'Điều chuyển kho & kệ',
   'Kiểm kê hàng hóa',
   'Xuất hủy & Xuất đặc biệt',
   'Nhà cung cấp',
@@ -38,23 +39,23 @@ const EXPECTED: Record<string, { name: string; items: string[]; blocked: string[
   },
   inventory01: {
     name: 'Lê Vũ Hoàng An',
-    // REP-01 widget kho, PROD, STK-01..07 (xem/lập), SUPP 👁, REP-04.
+    // REP-01 widget kho, PROD, STK-01..07 (xem/lập), STK-TRANSFER, SUPP 👁. Không thấy /reports.
     items: [
       'Dashboard & Cảnh báo',
       'Sản phẩm & Danh mục',
       'Nhập hàng theo lô FEFO',
       'Tồn kho & Cận hạn',
+      'Điều chuyển kho & kệ',
       'Kiểm kê hàng hóa',
       'Xuất hủy & Xuất đặc biệt',
       'Nhà cung cấp',
-      'Báo cáo tài chính & Excel',
     ],
-    blocked: ['/pos', '/orders', '/returns', '/shifts', '/promotions', '/customers', '/customers/new', '/loyalty', '/users', '/rbac', '/audit-logs', '/settings'],
+    blocked: ['/pos', '/orders', '/returns', '/shifts', '/promotions', '/customers', '/customers/new', '/loyalty', '/reports', '/users', '/rbac', '/audit-logs', '/settings'],
     home: /\/$/,
   },
   cashier01: {
     name: 'Nguyễn Thu Hà',
-    // PROD 👁, STK-02 tồn khả dụng, POS, PROM-01 👁, CUS-01/02, REP-03 ca của mình.
+    // PROD 👁, STK-02 tồn khả dụng, POS, PROM-01 👁, CUS-01/02. Không thấy /reports.
     items: [
       'Sản phẩm & Danh mục',
       'Tồn kho & Cận hạn',
@@ -64,9 +65,8 @@ const EXPECTED: Record<string, { name: string; items: string[]; blocked: string[
       'Quản lý ca',
       'Khuyến mãi 4 tầng',
       'Khách hàng & Hạng thẻ',
-      'Báo cáo tài chính & Excel',
     ],
-    blocked: ['/purchase-orders', '/inventory-checks', '/disposals', '/suppliers', '/loyalty', '/users', '/rbac', '/audit-logs', '/settings'],
+    blocked: ['/purchase-orders', '/transfers', '/inventory-checks', '/disposals', '/suppliers', '/loyalty', '/reports', '/users', '/rbac', '/audit-logs', '/settings'],
     home: /\/pos$/,
   },
 }
@@ -117,6 +117,7 @@ test('thu ngân mở / thì vào POS, không thấy dashboard', async ({ page })
 })
 
 test('nút chuyển vai trò (mock) đổi phiên sang tài khoản seed khác và cập nhật menu', async ({ page }) => {
+  test.skip(Boolean(process.env.E2E_BACKEND), 'Nút chuyển nhanh vai trò chỉ hiển thị ở chế độ mock')
   await login(page, 'admin')
   const switcher = page.getByRole('combobox', { name: /Chuyển nhanh vai trò/ })
   await expect(switcher).toBeVisible()

@@ -20,7 +20,7 @@ const SCREENS: { path: string; user: string; buttons?: (string | RegExp)[]; colu
   { path: '/stock', user: 'inventory01' },
   { path: '/stock/batches/10', user: 'inventory01' },
   { path: '/inventory-checks', user: 'inventory01' },
-  { path: '/inventory-checks/new', user: 'inventory01' },
+  { path: '/inventory-checks/new', user: 'manager01' },
   { path: '/inventory-checks/2', user: 'manager01' },
   { path: '/disposals', user: 'inventory01' },
   { path: '/disposals/new', user: 'inventory01', buttons: ['Gửi duyệt'] },

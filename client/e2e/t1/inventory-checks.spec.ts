@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import { login, resetApp } from '../helpers'
+import { login, logout, resetApp } from '../helpers'
 
 async function switchUser(page: Page, username: string) {
-  await page.evaluate(() => localStorage.removeItem('se100_auth_session_v1'))
-  await page.goto('/login')
+  await logout(page)
   await login(page, username)
 }
 

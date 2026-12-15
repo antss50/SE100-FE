@@ -25,10 +25,17 @@ function sourceAvailable(batch: StockBatchItem, direction: TransferDirection): n
     : Math.max(0, batch.displayQty - Math.max(0, blocked - batch.warehouseQty))
 }
 
-function eligible(batch: StockBatchItem, direction: TransferDirection): boolean {
-  return !batch.lockedByCheckId && !batch.displayLockedByCheckId &&
-    (direction === 'DISPLAY_TO_WAREHOUSE' || batch.expiryStatus !== 'EXPIRED') &&
+function isCheckLocked(batch: StockBatchItem): boolean {
+  return Boolean(batch.lockedByCheckId || batch.displayLockedByCheckId)
+}
+
+function hasStockForDirection(batch: StockBatchItem, direction: TransferDirection): boolean {
+  return (direction === 'DISPLAY_TO_WAREHOUSE' || batch.expiryStatus !== 'EXPIRED') &&
     sourceAvailable(batch, direction) > 0
+}
+
+function eligible(batch: StockBatchItem, direction: TransferDirection): boolean {
+  return !isCheckLocked(batch) && hasStockForDirection(batch, direction)
 }
 
 function sortFefo(a: StockBatchItem, b: StockBatchItem) {
@@ -56,9 +63,19 @@ export function TransferCreatePage() {
   const batchById = useMemo(() => new Map(batches.map((batch) => [batch.id, batch])), [batches])
   const products = useMemo(() => {
     const distinct = new Map<number, StockBatchItem>()
-    for (const batch of batches) if (eligible(batch, direction)) distinct.set(batch.productId, batch)
+    for (const batch of batches) {
+      if (!hasStockForDirection(batch, direction)) continue
+      const existing = distinct.get(batch.productId)
+      if (!existing || (isCheckLocked(existing) && !isCheckLocked(batch))) {
+        distinct.set(batch.productId, batch)
+      }
+    }
     return [...distinct.values()].sort((a, b) => a.productName.localeCompare(b.productName, 'vi-VN'))
   }, [batches, direction])
+  const isProductCheckLocked = (productId: number) =>
+    productId > 0 &&
+    !batches.some((batch) => batch.productId === productId && eligible(batch, direction)) &&
+    batches.some((batch) => batch.productId === productId && hasStockForDirection(batch, direction) && isCheckLocked(batch))
   const candidatesFor = (productId: number) => batches
     .filter((batch) => batch.productId === productId && eligible(batch, direction))
     .sort(sortFefo)
@@ -137,6 +154,20 @@ export function TransferCreatePage() {
       .some((value) => value?.toLocaleLowerCase('vi-VN') === term)) ??
       products.find((item) => `${item.sku} ${item.barcode ?? ''} ${item.productName}`.toLocaleLowerCase('vi-VN').includes(term))
     if (!product) { toast.error(`Không tìm thấy sản phẩm với mã hoặc tên "${search.trim()}"`); return }
+    if (isProductCheckLocked(product.productId)) {
+      if (!lines.some((line) => line.productId === product.productId)) {
+        const lockedBatch = batches.find((batch) => batch.productId === product.productId && hasStockForDirection(batch, direction))
+        const blank = lines.find((line) => !line.productId)
+        if (blank) {
+          setLines((current) => current.map((line) => line.id === blank.id
+            ? { ...line, productId: product.productId, batchId: lockedBatch?.id ?? null, lotCode: lockedBatch?.lotCode ?? '' } : line))
+        } else {
+          setLines((current) => [...current, makeLine(product.productId, lockedBatch)])
+        }
+      }
+      setSearch('')
+      return
+    }
     const emptyLine = lines.find((line) => line.productId === product.productId && !line.batchId && !line.lotCode)
     if (emptyLine) {
       const suggestion = direction === 'WAREHOUSE_TO_DISPLAY' ? nextBatch(product.productId, lines) : undefined
@@ -240,18 +271,30 @@ export function TransferCreatePage() {
               {groups.map((group) => <Fragment key={group.key}>{group.lines.map((line, pos) => {
                 const index = orderedLines.findIndex((item) => item.id === line.id)
                 const batch = line.batchId ? batchById.get(line.batchId) : undefined
+                const rowLocked = isProductCheckLocked(group.productId)
                 const valid = lineValid(line)
                 const candidates = candidatesFor(group.productId)
                 const duplicate = Boolean(batch && lines.some((item) => item.id !== line.id && item.batchId === batch.id))
-                return <tr key={line.id} className="border-t border-line align-top">
+                return <tr key={line.id} className={`border-t border-line align-top ${rowLocked ? 'bg-neutral-soft/40 opacity-60' : ''}`}>
                   <td className="px-1 py-2 text-muted">{index + 1}</td>
                   {pos === 0 && <td rowSpan={group.lines.length} className="border-r border-line/60 px-1 py-2 align-top">
-                    <select aria-label={`Sản phẩm dòng ${index + 1}`} className={inputClass} value={group.productId}
+                    <select aria-label={`Sản phẩm dòng ${index + 1}`} className={inputClass} value={group.productId} disabled={rowLocked}
                       onChange={(event) => changeProduct(group.lines.map((item) => item.id), Number(event.target.value))}>
                       <option value={0}>Chọn sản phẩm</option>
-                      {products.map((item) => <option key={item.productId} value={item.productId}>{item.sku} · {item.productName}</option>)}
+                      {products.map((item) => {
+                        const locked = isProductCheckLocked(item.productId)
+                        return <option key={item.productId} value={item.productId} disabled={locked && item.productId !== group.productId}>
+                          {item.sku} · {item.productName}{locked ? ' (Đang trong quá trình kiểm kê)' : ''}
+                        </option>
+                      })}
                     </select>
-                    {group.productId > 0 && <div className="mt-1.5 flex items-center justify-between gap-2">
+                    {rowLocked ? (
+                      <div className="mt-1.5">
+                        <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          Đang trong quá trình kiểm kê
+                        </span>
+                      </div>
+                    ) : group.productId > 0 && <div className="mt-1.5 flex items-center justify-between gap-2">
                       <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">{group.lines.length} lô</span>
                       {canAddLot(group.productId, lines) && <button type="button" onClick={() => addLot(group.productId)}
                         className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-accent hover:underline">
@@ -261,8 +304,8 @@ export function TransferCreatePage() {
                   </td>}
                   <td className="px-1 py-2">
                     <input aria-label={`Mã lô dòng ${index + 1}`} role="combobox" aria-autocomplete="list"
-                      list={`transfer-lots-${line.id}`} className={`${inputClass} font-mono ${line.lotCode && !batch ? 'border-danger' : ''}`}
-                      value={line.lotCode} disabled={!group.productId}
+                      list={`transfer-lots-${line.id}`} className={`${inputClass} font-mono ${!rowLocked && line.lotCode && !batch ? 'border-danger' : ''}`}
+                      value={line.lotCode} disabled={!group.productId || rowLocked}
                       onChange={(event) => changeLot(line.id, group.productId, event.target.value)}
                       placeholder={direction === 'WAREHOUSE_TO_DISPLAY' ? 'Tìm lô theo FEFO' : 'Chọn lô thực tế'} />
                     <datalist id={`transfer-lots-${line.id}`}>
@@ -270,17 +313,17 @@ export function TransferCreatePage() {
                         HSD {formatDate(candidate.expDate)} · còn {formatNumber(sourceAvailable(candidate, direction))}
                       </option>)}
                     </datalist>
-                    {line.lotCode && !batch && <p className="mt-1 text-xs text-danger">Mã lô không hợp lệ cho sản phẩm hoặc hướng này</p>}
-                    {duplicate && <p className="mt-1 text-xs text-danger">Lô đã có trong phiếu</p>}
+                    {!rowLocked && line.lotCode && !batch && <p className="mt-1 text-xs text-danger">Mã lô không hợp lệ cho sản phẩm hoặc hướng này</p>}
+                    {!rowLocked && duplicate && <p className="mt-1 text-xs text-danger">Lô đã có trong phiếu</p>}
                   </td>
                   <td className="px-1 py-3">{batch ? formatDate(batch.expDate) : '—'}</td>
                   <td className="px-1 py-3">{batch ? formatNumber(batch.warehouseQty) : '—'}</td>
                   <td className="px-1 py-3">{batch ? formatNumber(batch.onHandQty !== undefined ? batch.onHandQty - batch.warehouseQty : batch.displayQty) : '—'}</td>
-                  <td className="px-1 py-2"><input aria-label={`SL điều chuyển dòng ${index + 1}`} className={`${inputClass} ${valid || !line.batchId ? '' : 'border-danger'}`}
-                    type="number" min={1} step={1} max={batch ? sourceAvailable(batch, direction) : undefined}
+                  <td className="px-1 py-2"><input aria-label={`SL điều chuyển dòng ${index + 1}`} className={`${inputClass} ${rowLocked || valid || !line.batchId ? '' : 'border-danger'}`}
+                    type="number" min={1} step={1} disabled={rowLocked} max={batch ? sourceAvailable(batch, direction) : undefined}
                     value={line.quantity} onChange={(event) => setLines((current) => current.map((item) => item.id === line.id
                       ? { ...item, quantity: Number(event.target.value) } : item))} />
-                    {batch && !valid && !duplicate && <p className="mt-1 text-xs text-danger">Tối đa {formatNumber(sourceAvailable(batch, direction))}</p>}
+                    {!rowLocked && batch && !valid && !duplicate && <p className="mt-1 text-xs text-danger">Tối đa {formatNumber(sourceAvailable(batch, direction))}</p>}
                   </td>
                   <td className="px-1 py-2"><button type="button" aria-label={`Xóa dòng ${index + 1}`}
                     onClick={() => setLines((current) => current.filter((item) => item.id !== line.id))}

@@ -27,3 +27,12 @@ export async function login(page: Page, username: string, password = SEED_PASSWO
   await page.getByRole('button', { name: /Xác Thực/ }).click()
   await expect(page).not.toHaveURL(/\/login/)
 }
+
+/** Xóa phiên đăng nhập (giữ dữ liệu mock/backend) rồi mở lại trang đăng nhập, tránh race với /users/me. */
+export async function logout(page: Page): Promise<void> {
+  await page.goto('/login')
+  await page.evaluate(() => localStorage.removeItem('se100_auth_session_v1'))
+  await page.reload()
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByLabel('USERNAME')).toBeVisible()
+}

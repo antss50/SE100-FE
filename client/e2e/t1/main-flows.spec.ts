@@ -1,17 +1,11 @@
 // Đợt test 1: luồng chính E2E cho kho, bán hàng, khuyến mãi, buộc đổi mật khẩu (luật 47).
 // Mỗi test reset mock trước; tài khoản seed mật khẩu Password@123.
 import { expect, test, type Page } from '@playwright/test'
-import { login, resetApp } from '../helpers'
+import { login, logout, resetApp } from '../helpers'
 
 test.beforeEach(async ({ page }) => {
   await resetApp(page)
 })
-
-/** Xóa phiên đăng nhập (giữ dữ liệu mock) rồi tải lại trang đăng nhập. */
-const logout = async (page: Page) => {
-  await page.evaluate(() => localStorage.removeItem('se100_auth_session_v1'))
-  await page.goto('/login')
-}
 
 /** Thu ngân mở ca ở màn POS. */
 async function openShiftOnPos(page: Page, openingCash: string) {
@@ -106,10 +100,9 @@ test('(c)(d)(e) thu ngân mở ca, bán tiền mặt, trả hàng lỗi, chốt 
   // trả hàng lỗi
   await page.goto('/returns/new')
   await page.getByPlaceholder(/Nhập mã hóa đơn/).fill(code)
-  await page.getByRole('button', { name: new RegExp(code) }).first().click()
   await page.getByLabel('Chọn Son Tint Bóng Rom&nd Juicy #06 Figfig').check()
-  await page.getByLabel('Lý do trả hàng').selectOption('DEFECTIVE')
-  await page.getByLabel('Tình trạng Son Tint Bóng Rom&nd Juicy #06 Figfig').selectOption('DAMAGED_OR_OPENED')
+  await page.getByLabel('Lý do trả hàng Son Tint Bóng Rom&nd Juicy #06 Figfig').selectOption('DEFECTIVE')
+  await expect(page.getByLabel('Tình trạng Son Tint Bóng Rom&nd Juicy #06 Figfig')).toHaveValue('DAMAGED_OR_OPENED')
   await page.getByRole('button', { name: 'Xác nhận trả hàng' }).click()
   await expect(page).toHaveURL(/\/returns\/\d+$/)
   await expect(page.getByText(/RET\d{8}-\d{4}/).first()).toBeVisible()
@@ -157,6 +150,8 @@ test('(h) Manager tạo voucher, thu ngân áp ở POS (PROM-02, PROM-03)', asyn
   const pay = page.getByRole('region', { name: 'Thanh toán' })
   const totalBefore = await pay.locator('p[aria-live="polite"]').first().innerText()
   await pay.getByPlaceholder('Mã voucher').fill('E2E100')
-  await pay.getByRole('button', { name: 'Áp mã' }).click()
+  const applyBtn = pay.getByRole('button', { name: 'Áp mã' })
+  await applyBtn.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await applyBtn.click()
   await expect(pay.locator('p[aria-live="polite"]').first()).not.toHaveText(totalBefore)
 })

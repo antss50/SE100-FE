@@ -273,7 +273,14 @@ export const inventoryCheckRoutes: MockRoute[] = [
       if (!scopeBatches.length || (schedule.checkType === 'DISPLAY' && schedule.productIds?.some((id) => !scopeBatches.some((b) => b.productId === id)))) {
         throw new MockHttpError(422, 'STK_CHECK_SCOPE_UNAVAILABLE', 'Phạm vi kiểm kê không còn lô hợp lệ')
       }
+      const activeIds = new Set(
+        checks
+          .filter((c) => c.recordType !== 'SCHEDULE' && (c.status === 'IN_PROGRESS' || c.status === 'WAITING_APPROVAL'))
+          .map((c) => c.id)
+      )
       for (const batch of scopeBatches) {
+        if (batch.lockedByCheckId && !activeIds.has(batch.lockedByCheckId)) batch.lockedByCheckId = null
+        if (batch.displayLockedByCheckId && !activeIds.has(batch.displayLockedByCheckId)) batch.displayLockedByCheckId = null
         if (schedule.checkType === 'DISPLAY' ? batch.displayLockedByCheckId : batch.lockedByCheckId) {
           throw new MockHttpError(409, 'STK_BATCH_LOCKED', `Lô ${batch.lotCode} đang bị khóa tại vị trí kiểm kê`)
         }
@@ -497,18 +504,19 @@ export const inventoryCheckRoutes: MockRoute[] = [
         }
         unlockBatches(db, check.id)
       } else {
-      for (const line of check.lines) {
-        if (!line.differenceQty) continue
-        applyStockChange(db, {
-          batch: findBatchById(db, line.batchId),
-          change: line.differenceQty,
-          referenceType: 'CHECK_ADJUST',
-          referenceId: check.id,
-          reason: `Điều chỉnh theo phiếu kiểm kho ${check.checkCode}${line.note ? `: ${line.note}` : ''}`,
-          userId: user?.id,
-          now,
-        })
-      }
+        for (const line of check.lines) {
+          if (!line.differenceQty) continue
+          applyStockChange(db, {
+            batch: findBatchById(db, line.batchId),
+            change: line.differenceQty,
+            referenceType: 'CHECK_ADJUST',
+            referenceId: check.id,
+            reason: `Điều chỉnh theo phiếu kiểm kho ${check.checkCode}${line.note ? `: ${line.note}` : ''}`,
+            userId: user?.id,
+            now,
+          })
+        }
+        unlockBatches(db, check.id)
       }
       check.status = 'APPROVED'
       check.approvedBy = user?.id ?? null

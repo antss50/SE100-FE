@@ -294,6 +294,20 @@ describe('STK-04/05 kiểm kho (Manager lên lịch, Inventory Staff kiểm & ho
     expect((await detail(15)).movements[0]).toMatchObject({ referenceType: 'CHECK_ADJUST', quantityChange: -3 })
   })
 
+  it('tự động gỡ khóa thừa nếu lô vẫn giữ lockedByCheckId của phiếu đã hoàn tất', async () => {
+    await loginAs('inventory01')
+    const key = Object.keys(localStorage).find((k) => /^se100_mock_batches_v\d+$/.test(k))!
+    const stored = JSON.parse(localStorage.getItem(key)!) as { id: number; lockedByCheckId: number | null; displayLockedByCheckId: number | null }[]
+    const target = stored.find((b) => b.id === 15)!
+    target.lockedByCheckId = 1
+    target.displayLockedByCheckId = 2
+    localStorage.setItem(key, JSON.stringify(stored))
+
+    const b1 = await batchOf(15)
+    expect(b1.lockedByCheckId).toBeNull()
+    expect(b1.displayLockedByCheckId).toBeNull()
+  })
+
   it('phân quyền: thu ngân không xem phiếu kiểm; Inventory Staff không được tự tạo lịch kiểm', async () => {
     await loginAs('cashier01')
     await expectFail('/inventory-checks', undefined, 403, 'AUTH_FORBIDDEN')

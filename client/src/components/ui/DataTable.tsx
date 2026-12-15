@@ -22,6 +22,7 @@ export interface DataTableProps<T> {
   emptyAction?: ReactNode
   caption?: string
   onRowClick?: (row: T) => void
+  rowClassName?: (row: T) => string | undefined
 }
 
 const ALIGN = { left: 'text-left', right: 'text-right', center: 'text-center' }
@@ -39,6 +40,7 @@ export function DataTable<T>({
   emptyAction,
   caption,
   onRowClick,
+  rowClassName,
 }: DataTableProps<T>) {
   let body: ReactNode = null
   if (loading) body = <LoadingState />
@@ -68,7 +70,7 @@ export function DataTable<T>({
               <tr
                 key={rowKey(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
-                className={cn('border-t border-line', onRowClick && 'cursor-pointer hover:bg-card')}
+                className={cn('border-t border-line', onRowClick && 'cursor-pointer hover:bg-card', rowClassName?.(row))}
               >
                 {columns.map((c) => (
                   <td key={c.key} className={cn('px-4 py-3 text-ink', ALIGN[c.align ?? 'left'], c.className)}>

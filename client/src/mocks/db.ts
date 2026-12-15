@@ -194,16 +194,39 @@ function ensureSeeded(): void {
   const permissions = readRaw<MockPermission[]>(keyOf('permissions')) ?? []
   const existingCodes = new Set(permissions.map((permission) => permission.permissionCode))
   const missing = seedPermissions().filter((permission) => !existingCodes.has(permission.permissionCode))
-  if (missing.length === 0) return
-
-  let nextId = Math.max(0, ...permissions.map((permission) => permission.id))
-  const added = missing.map((permission) => ({ ...permission, id: ++nextId }))
-  const roles = readRaw<MockRole[]>(keyOf('roles')) ?? []
-  for (const role of roles) {
-    const defaults = DEFAULT_ROLE_PERMISSIONS[role.roleCode]
-    role.permissionIds.push(...added.filter((permission) => defaults.includes(permission.permissionCode)).map((permission) => permission.id))
+  if (missing.length > 0) {
+    let nextId = Math.max(0, ...permissions.map((permission) => permission.id))
+    const added = missing.map((permission) => ({ ...permission, id: ++nextId }))
+    const roles = readRaw<MockRole[]>(keyOf('roles')) ?? []
+    for (const role of roles) {
+      const defaults = DEFAULT_ROLE_PERMISSIONS[role.roleCode]
+      role.permissionIds.push(...added.filter((permission) => defaults.includes(permission.permissionCode)).map((permission) => permission.id))
+    }
+    writeAll({ permissions: [...permissions, ...added], roles })
   }
-  writeAll({ permissions: [...permissions, ...added], roles })
+
+  // Gỡ khóa thừa nếu lô vẫn giữ lockedByCheckId/displayLockedByCheckId của phiếu đã hoàn tất hoặc đã hủy.
+  const batches = readRaw<Batch[]>(keyOf('batches'))
+  const checks = readRaw<InventoryCheckDetail[]>(keyOf('inventoryChecks'))
+  if (batches && checks) {
+    const activeCheckIds = new Set(
+      checks
+        .filter((c) => c.recordType !== 'SCHEDULE' && (c.status === 'IN_PROGRESS' || c.status === 'WAITING_APPROVAL'))
+        .map((c) => c.id)
+    )
+    let touched = false
+    for (const batch of batches) {
+      if (batch.lockedByCheckId && !activeCheckIds.has(batch.lockedByCheckId)) {
+        batch.lockedByCheckId = null
+        touched = true
+      }
+      if (batch.displayLockedByCheckId && !activeCheckIds.has(batch.displayLockedByCheckId)) {
+        batch.displayLockedByCheckId = null
+        touched = true
+      }
+    }
+    if (touched) writeAll({ batches })
+  }
 }
 
 /** Xóa toàn bộ dữ liệu mock (mọi phiên bản) rồi seed lại. */

@@ -71,15 +71,22 @@ export function LotPicker({ initialIds = [], onChange, disabledReason, filter, q
     {
       key: 'product',
       header: 'Sản phẩm / Mã lô',
-      render: (b) => (
-        <div>
-          <p className="font-medium">{b.productName}</p>
-          <p className="font-mono text-xs text-muted">
-            {b.sku} · {b.lotCode}
-          </p>
-          {disabledReason?.(b) && <p className="text-xs text-warning">{disabledReason(b)}</p>}
-        </div>
-      ),
+      render: (b) => {
+        const reason = disabledReason?.(b) ?? null
+        return (
+          <div>
+            <p className="font-medium">{b.productName}</p>
+            <p className="font-mono text-xs text-muted">
+              {b.sku} · {b.lotCode}
+            </p>
+            {reason && (
+              <span className="mt-1 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                {reason}
+              </span>
+            )}
+          </div>
+        )
+      },
     },
     {
       key: 'exp',
@@ -135,6 +142,7 @@ export function LotPicker({ initialIds = [], onChange, disabledReason, filter, q
         error={batches.error ? getErrorMessage(batches.error) : null}
         onRetry={() => void batches.refetch()}
         emptyTitle="Không có lô phù hợp"
+        rowClassName={(b) => (disabledReason?.(b) ? 'bg-neutral-soft/40 opacity-60' : undefined)}
       />
     </div>
   )

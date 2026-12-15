@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useState, type InputHTMLAttributes } from 'react'
+import { forwardRef, useCallback, useEffect, useRef, useState, type InputHTMLAttributes } from 'react'
 
 function digitsAndDecimal(value: string): string {
   const cleaned = value.replace(/,/g, '').replace(/[^\d.-]/g, '')
@@ -26,42 +26,91 @@ export interface NumberInputProps extends Omit<InputHTMLAttributes<HTMLInputElem
   setValueAs?: (value: unknown) => unknown
 }
 
-/** Text input that groups digits for display while exposing plain numeric text to callbacks. */
+/** Text input that groups digits for display while exposing plain numeric text to callbacks and form refs. */
 export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(function NumberInput(
-  { value, defaultValue, onChange, inputMode, type: _type, valueAsNumber: _valueAsNumber, setValueAs: _setValueAs, ...rest },
+  { value, defaultValue, onChange, onBlur, name, inputMode, type: _type, valueAsNumber: _valueAsNumber, setValueAs: _setValueAs, ...rest },
   forwardedRef
 ) {
   const controlled = value !== undefined
   const [display, setDisplay] = useState(() => groupDigits(value ?? defaultValue))
+  const hiddenRef = useRef<HTMLInputElement | null>(null)
+  const rawRef = useRef<string>(digitsAndDecimal(String(value ?? defaultValue ?? '')))
 
   useEffect(() => {
-    if (controlled) setDisplay(groupDigits(value))
+    if (controlled) {
+      rawRef.current = digitsAndDecimal(String(value ?? ''))
+      setDisplay(groupDigits(value))
+    }
   }, [controlled, value])
 
-  const setRef = useCallback(
+  // Sync display when uncontrolled form libraries (e.g. react-hook-form reset/setValue) mutate ref.value directly.
+  useEffect(() => {
+    if (controlled || !hiddenRef.current) return
+    const next = hiddenRef.current.value
+    if (next !== rawRef.current) {
+      rawRef.current = next
+      setDisplay(groupDigits(next))
+    }
+  })
+
+  const setHiddenRef = useCallback(
     (node: HTMLInputElement | null) => {
+      hiddenRef.current = node
       if (typeof forwardedRef === 'function') forwardedRef(node)
       else if (forwardedRef) forwardedRef.current = node
-      if (node) node.value = groupDigits(node.value)
+      if (node && !controlled && node.value !== rawRef.current) {
+        rawRef.current = node.value
+        setDisplay(groupDigits(node.value))
+      }
     },
-    [forwardedRef]
+    [forwardedRef, controlled]
   )
 
   return (
-    <input
-      {...rest}
-      ref={setRef}
-      type="text"
-      inputMode={inputMode ?? 'decimal'}
-      value={controlled ? display : undefined}
-      defaultValue={controlled ? undefined : defaultValue}
-      onChange={(event) => {
-        const raw = digitsAndDecimal(event.currentTarget.value)
-        setDisplay(groupDigits(raw))
-        event.currentTarget.value = raw
-        onChange?.(event)
-        event.currentTarget.value = groupDigits(raw)
-      }}
-    />
+    <>
+      {!controlled && (
+        <input
+          ref={setHiddenRef}
+          type="hidden"
+          name={name}
+          defaultValue={defaultValue !== undefined ? digitsAndDecimal(String(defaultValue)) : undefined}
+        />
+      )}
+      <input
+        {...rest}
+        ref={controlled ? forwardedRef : undefined}
+        type="text"
+        inputMode={inputMode ?? 'decimal'}
+        value={display}
+        onChange={(event) => {
+          const raw = digitsAndDecimal(event.currentTarget.value)
+          rawRef.current = raw
+          setDisplay(groupDigits(raw))
+          if (!controlled && hiddenRef.current) {
+            hiddenRef.current.value = raw
+            onChange?.({
+              ...event,
+              target: hiddenRef.current,
+              currentTarget: hiddenRef.current,
+            })
+            return
+          }
+          event.currentTarget.value = raw
+          onChange?.(event)
+          event.currentTarget.value = groupDigits(raw)
+        }}
+        onBlur={(event) => {
+          if (!controlled && hiddenRef.current) {
+            onBlur?.({
+              ...event,
+              target: hiddenRef.current,
+              currentTarget: hiddenRef.current,
+            })
+            return
+          }
+          onBlur?.(event)
+        }}
+      />
+    </>
   )
 })

@@ -20,6 +20,12 @@ const FULL_VIEW = ['STOCK_VIEW', 'STOCK_EXPIRY_VIEW'] as const
 function buildItems(db: MockTransaction, now: Date, full: boolean): StockBatchItem[] {
   const today = todayOf(now)
   const products = db.read('products')
+  const activeCheckIds = new Set(
+    db
+      .read('inventoryChecks')
+      .filter((c) => c.recordType !== 'SCHEDULE' && (c.status === 'IN_PROGRESS' || c.status === 'WAITING_APPROVAL'))
+      .map((c) => c.id)
+  )
   const rank = new Map<number, number>()
   const sellable = db
     .read('batches')
@@ -58,8 +64,8 @@ function buildItems(db: MockTransaction, now: Date, full: boolean): StockBatchIt
       item.onHandQty = b.onHandQty
       item.blockedQty = b.blockedQty
       item.costPrice = b.costPrice
-      item.lockedByCheckId = b.lockedByCheckId ?? null
-      item.displayLockedByCheckId = b.displayLockedByCheckId ?? null
+      item.lockedByCheckId = b.lockedByCheckId && activeCheckIds.has(b.lockedByCheckId) ? b.lockedByCheckId : null
+      item.displayLockedByCheckId = b.displayLockedByCheckId && activeCheckIds.has(b.displayLockedByCheckId) ? b.displayLockedByCheckId : null
       item.createdAt = b.createdAt
     }
     return item

@@ -1,16 +1,11 @@
 // Đợt test 2 (GĐ3): báo cáo REP-01..06, nhật ký AUTH-06, hiệu quả khuyến mãi PROM-04 + luồng xuyên suốt.
 // Mỗi test reset mock trước; tài khoản seed mật khẩu Password@123.
 import { expect, test, type Page } from '@playwright/test'
-import { login, resetApp } from '../helpers'
+import { login, logout, resetApp } from '../helpers'
 
 test.beforeEach(async ({ page }) => {
   await resetApp(page)
 })
-
-const logout = async (page: Page) => {
-  await page.evaluate(() => localStorage.removeItem('se100_auth_session_v1'))
-  await page.goto('/login')
-}
 
 function trackErrors(page: Page): string[] {
   const errors: string[] = []
@@ -27,8 +22,8 @@ test('(a) mỗi vai trò thấy đúng mục báo cáo, dashboard, nhật ký tr
   const matrix: { user: string; dashboard: boolean; reports: boolean; audit: boolean }[] = [
     { user: 'admin', dashboard: true, reports: true, audit: true },
     { user: 'manager01', dashboard: true, reports: true, audit: false },
-    { user: 'inventory01', dashboard: true, reports: true, audit: false },
-    { user: 'cashier01', dashboard: false, reports: true, audit: false },
+    { user: 'inventory01', dashboard: true, reports: false, audit: false },
+    { user: 'cashier01', dashboard: false, reports: false, audit: false },
   ]
   for (const row of matrix) {
     await login(page, row.user)
@@ -36,22 +31,21 @@ test('(a) mỗi vai trò thấy đúng mục báo cáo, dashboard, nhật ký tr
     await expect(n.getByRole('link', { name: 'Dashboard & Cảnh báo' })).toHaveCount(row.dashboard ? 1 : 0)
     await expect(n.getByRole('link', { name: /Báo cáo tài chính/ })).toHaveCount(row.reports ? 1 : 0)
     await expect(n.getByRole('link', { name: 'Nhật ký hệ thống' })).toHaveCount(row.audit ? 1 : 0)
+    if (!row.reports) {
+      await page.goto('/reports')
+      await expect(page.getByText('Bạn không có quyền truy cập chức năng này')).toBeVisible()
+    }
     if (!row.audit) {
       await page.goto('/audit-logs')
       await expect(page.getByRole('heading', { level: 1, name: 'Nhật ký hệ thống' })).toHaveCount(0)
     }
     await logout(page)
   }
-  // báo cáo hiển thị đúng tab theo quyền
-  await login(page, 'cashier01')
+  // admin và manager01 thấy đầy đủ các tab báo cáo
+  await login(page, 'manager01')
   await page.goto('/reports')
   const tabs = page.getByRole('tablist', { name: 'Loại báo cáo' }).getByRole('tab')
-  await expect(tabs).toHaveCount(1)
-  await expect(tabs.first()).toHaveText('Bán hàng')
-  await logout(page)
-  await login(page, 'inventory01')
-  await page.goto('/reports')
-  await expect(page.getByRole('tablist', { name: 'Loại báo cáo' }).getByRole('tab')).toHaveText(['Tồn kho & hạn dùng'])
+  await expect(tabs).toHaveCount(5)
 })
 
 test('(b) admin mở từng trang báo cáo, nhật ký, hiệu quả KM không lỗi console; đổi bộ lọc ngày được', async ({ page }) => {
@@ -185,10 +179,9 @@ test('(e) luồng xuyên suốt: NCC, nhập kho, mở ca, bán, trả hàng l�
   await page.getByRole('button', { name: 'Đơn mới' }).click()
   await page.goto('/returns/new')
   await page.getByPlaceholder(/Nhập mã hóa đơn/).fill(code)
-  await page.getByRole('button', { name: new RegExp(code) }).first().click()
   await page.getByLabel(`Chọn ${product}`).check()
-  await page.getByLabel('Lý do trả hàng').selectOption('DEFECTIVE')
-  await page.getByLabel(`Tình trạng ${product}`).selectOption('DAMAGED_OR_OPENED')
+  await page.getByLabel(`Lý do trả hàng ${product}`).selectOption('DEFECTIVE')
+  await expect(page.getByLabel(`Tình trạng ${product}`)).toHaveValue('DAMAGED_OR_OPENED')
   await page.getByRole('button', { name: 'Xác nhận trả hàng' }).click()
   await expect(page).toHaveURL(/\/returns\/\d+$/)
   await page.goto('/shifts')

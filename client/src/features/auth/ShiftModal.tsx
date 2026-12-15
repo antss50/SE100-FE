@@ -112,7 +112,7 @@ export function ShiftModal() {
             formatThousands
             required
             error={errors.openingCash?.message}
-            {...register('openingCash')}
+            {...register('openingCash', { valueAsNumber: true })}
           />
         </form>
       ) : (

@@ -39,27 +39,26 @@ test('newstaff (mustChangePassword): ghi nhận hiện trạng — hộp đổi 
 
 test('sai mật khẩu báo lỗi, ở lại /login', async ({ page }) => {
   await submitLogin(page, 'admin', 'SaiMatKhau1')
-  await expect(page.getByRole('alert')).toContainText('AUTH_INVALID_CREDENTIALS')
+  await expect(page.getByRole('alert').last()).toContainText('Tên đăng nhập hoặc mật khẩu không chính xác')
   await expect(page).toHaveURL(/\/login$/)
 })
 
 test('luật 46: sai 5 lần thì khóa tạm, nhập đúng cũng không vào được', async ({ page }) => {
   for (let i = 1; i <= 4; i++) {
     await submitLogin(page, 'manager01', `Sai${i}`)
-    await expect(page.getByRole('alert')).toContainText(`sai ${i}/5`)
+    await expect(page.getByRole('alert').filter({ hasText: `sai ${i}/5` })).toBeVisible()
   }
   await submitLogin(page, 'manager01', 'Sai5')
-  await expect(page.getByRole('alert')).toContainText('AUTH_ACCOUNT_TEMP_LOCKED')
-  await expect(page.getByRole('alert')).toContainText('15 phút')
+  await expect(page.getByRole('alert').filter({ hasText: /Tài khoản tạm khóa/ }).last()).toBeVisible()
 
   await submitLogin(page, 'manager01', SEED_PASSWORD)
-  await expect(page.getByRole('alert')).toContainText('AUTH_ACCOUNT_TEMP_LOCKED')
+  await expect(page.getByRole('alert').filter({ hasText: /Tài khoản tạm khóa/ }).last()).toBeVisible()
   await expect(page).toHaveURL(/\/login$/)
 })
 
 test('tài khoản LOCKED (trang.bui) không đăng nhập được', async ({ page }) => {
   await submitLogin(page, 'trang.bui', SEED_PASSWORD)
-  await expect(page.getByRole('alert')).toContainText('AUTH_ACCOUNT_LOCKED')
+  await expect(page.getByRole('alert').last()).toContainText('Tài khoản đã bị khóa')
   await expect(page).toHaveURL(/\/login$/)
 })
 

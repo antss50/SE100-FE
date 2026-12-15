@@ -176,7 +176,7 @@ export function DisposalCreatePage() {
         initialIds={state.batchIds}
         onChange={handleChange}
         disabledReason={(b) => {
-          if (b.lockedByCheckId) return 'Đang khóa kiểm kho, không thể chọn'
+          if (b.lockedByCheckId || b.displayLockedByCheckId) return 'Đang trong quá trình kiểm kê'
           if (!b.isSellable && issueType === 'RETURN_TO_SUPPLIER') return 'Tester hãng chỉ xuất bằng phiếu tester hoặc hủy'
           return null
         }}

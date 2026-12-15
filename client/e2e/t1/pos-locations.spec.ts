@@ -25,6 +25,7 @@ async function setStock(page: Page, positions: Position[]) {
 }
 
 test.beforeEach(async ({ page }) => {
+  test.skip(Boolean(process.env.E2E_BACKEND), 'Test can thiệp trực tiếp dữ liệu mock trong localStorage')
   await resetApp(page)
   await login(page, 'cashier01')
   await page.evaluate(() => {
