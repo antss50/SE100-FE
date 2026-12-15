@@ -72,16 +72,27 @@ export function DisposalDetailPage() {
   const columns: Column<DisposalLine>[] = [
     {
       key: 'product',
-      header: 'Sản phẩm / Mã lô',
+      header: 'Sản phẩm & SKU',
+      mergeByGroup: true,
       render: (l) => (
         <div>
           <p className="font-medium">{l.productName}</p>
-          <p className="font-mono text-xs text-muted">
-            {l.sku} · {l.lotCode}
-          </p>
+          <p className="font-mono text-xs text-muted">{l.sku}</p>
+        </div>
+      ),
+      renderMerged: (l, count) => (
+        <div>
+          <p className="font-medium">{l.productName}</p>
+          <p className="font-mono text-xs text-muted">{l.sku}</p>
+          {count > 1 && (
+            <span className="mt-1 inline-block rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+              {count} lô
+            </span>
+          )}
         </div>
       ),
     },
+    { key: 'lot', header: 'Mã lô', render: (l) => <span className="font-mono text-xs font-semibold">{l.lotCode}</span> },
     { key: 'exp', header: 'Hạn sử dụng', render: (l) => formatDate(l.expDate) },
     { key: 'qty', header: 'SL xuất', align: 'right', render: (l) => <span className="font-semibold">{formatNumber(l.quantity)}</span> },
     { key: 'cost', header: 'Giá vốn lô', align: 'right', render: (l) => (l.unitCost === null ? '—' : formatCurrency(l.unitCost)) },
@@ -151,7 +162,7 @@ export function DisposalDetailPage() {
 
       <section className="rounded-2xl border border-line bg-white">
         <h2 className="border-b border-line p-4 text-sm font-bold text-ink">Danh sách lô ({disposal.lineCount})</h2>
-        <DataTable caption="Các lô trong phiếu xuất" columns={columns} rows={disposal.lines} rowKey={(l) => l.id} />
+        <DataTable caption="Các lô trong phiếu xuất" columns={columns} rows={disposal.lines} rowKey={(l) => l.id} groupBy={(l) => l.productId} />
         <p className="border-t border-line p-4 text-right text-lg font-bold text-accent">Tổng xuất: {formatNumber(disposal.totalQuantity)} sản phẩm</p>
       </section>
 

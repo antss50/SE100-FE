@@ -78,115 +78,144 @@ export function StockPage() {
   const toggle = (id: number) => setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
 
   const columns: Column<StockBatchItem>[] = [
-    ...(canFull && (canScheduleCheck || canDispose)
-      ? [
-          {
-            key: 'select',
-            header: <span className="sr-only">Chọn lô</span>,
-            render: (b: StockBatchItem) => (
-              <input
-                type="checkbox"
-                aria-label={`Chọn lô ${b.lotCode}`}
-                checked={selected.includes(b.id)}
-                onChange={() => toggle(b.id)}
-                onClick={(e) => e.stopPropagation()}
-                className="size-6 cursor-pointer accent-accent"
-              />
-            ),
-          },
-        ]
-      : []),
     {
       key: 'product',
       header: 'Sản phẩm & SKU',
+      mergeByGroup: true,
+      className: 'w-[22%] min-w-[165px] max-w-[230px]',
+      cellClassName: 'whitespace-normal',
       render: (b) => (
         <div>
-          <p className="font-medium">{b.productName}</p>
-          <p className="font-mono text-xs text-muted">
-            {b.sku}
-            {!b.isSellable && <span className="ml-2 rounded bg-neutral-soft px-1.5 py-0.5 font-sans text-neutral">Tester hãng</span>}
+          <p className="line-clamp-2 font-medium leading-snug text-ink" title={b.productName}>
+            {b.productName}
           </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-xs text-muted">{b.sku}</span>
+            {!b.isSellable && <span className="rounded bg-neutral-soft px-1.5 py-0.5 text-[11px] font-medium text-neutral">Tester hãng</span>}
+          </div>
+        </div>
+      ),
+      renderMerged: (b, count) => (
+        <div>
+          <p className="line-clamp-2 font-medium leading-snug text-ink" title={b.productName}>
+            {b.productName}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-xs text-muted">{b.sku}</span>
+            {!b.isSellable && <span className="rounded bg-neutral-soft px-1.5 py-0.5 text-[11px] font-medium text-neutral">Tester hãng</span>}
+            {count > 1 && (
+              <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+                {count} lô
+              </span>
+            )}
+          </div>
         </div>
       ),
     },
+    ...(canFull && (canScheduleCheck || canDispose)
+      ? [
+        {
+          key: 'select',
+          header: <span className="sr-only">Chọn lô</span>,
+          className: 'w-9 px-2 text-center',
+          render: (b: StockBatchItem) => (
+            <input
+              type="checkbox"
+              aria-label={`Chọn lô ${b.lotCode}`}
+              checked={selected.includes(b.id)}
+              onChange={() => toggle(b.id)}
+              onClick={(e) => e.stopPropagation()}
+              className="size-4 cursor-pointer accent-accent align-middle"
+            />
+          ),
+        },
+      ]
+      : []),
     {
       key: 'lot',
       header: 'Mã lô & FEFO',
+      className: 'px-2',
       render: (b) => (
         <div>
-          <p className="font-mono font-semibold">{b.lotCode}</p>
+          <p className="font-mono text-xs font-medium text-ink">{b.lotCode}</p>
           <p className="text-xs text-muted">{b.fefoRank ? `FEFO #${b.fefoRank}` : 'Không xuất bán'}</p>
         </div>
       ),
     },
-    { key: 'mfg', header: 'NSX', render: (b) => formatDate(b.mfgDate) },
     {
       key: 'exp',
-      header: 'HSD & cảnh báo',
+      header: 'NSX & HSD',
+      className: 'px-2',
       render: (b) => (
-        <div className="space-y-1">
-          <p>{formatDate(b.expDate)}</p>
+        <div className="space-y-0.5">
+          <p className="text-xs font-medium tabular-nums text-ink">HSD: {formatDate(b.expDate)}</p>
           <ExpiryBadge status={b.expiryStatus} days={b.daysToExpiry} />
+          <p className="text-[11px] tabular-nums text-muted">NSX: {formatDate(b.mfgDate)}</p>
         </div>
       ),
     },
     ...(canFull
       ? ([
-          { key: 'onhand', header: 'Tổng tồn', align: 'right', render: (b) => formatNumber(b.onHandQty) },
-          { key: 'warehouse', header: 'Trong kho', align: 'right', render: (b) => formatNumber(b.warehouseQty) },
-          { key: 'display', header: 'Trưng bày', align: 'right', render: (b) => formatNumber(b.displayQty) },
-          {
-            key: 'blocked',
-            header: 'Cách ly',
-            align: 'right',
-            render: (b) =>
-              (b.blockedQty ?? 0) > 0 ? (
-                <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger">{b.blockedQty}</span>
-              ) : (
-                <span className="text-muted">0</span>
-              ),
-          },
-        ] as Column<StockBatchItem>[])
+        { key: 'onhand', header: 'Tổng tồn', align: 'right', className: 'px-2 tabular-nums', render: (b) => formatNumber(b.onHandQty) },
+        { key: 'warehouse', header: 'Trong kho', align: 'right', className: 'px-2 tabular-nums', render: (b) => formatNumber(b.warehouseQty) },
+        { key: 'display', header: 'Trưng bày', align: 'right', className: 'px-2 tabular-nums', render: (b) => formatNumber(b.displayQty) },
+        {
+          key: 'blocked',
+          header: 'Cách ly',
+          align: 'right',
+          className: 'px-2 tabular-nums',
+          render: (b) =>
+            (b.blockedQty ?? 0) > 0 ? (
+              <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger">{b.blockedQty}</span>
+            ) : (
+              <span className="text-muted">0</span>
+            ),
+        },
+      ] as Column<StockBatchItem>[])
       : []),
     {
       key: 'available',
       header: 'Bán được',
       align: 'right',
+      className: 'px-2 tabular-nums',
       render: (b) => (
-        <span className={cn('font-semibold', b.availableQty === 0 && 'text-muted')}>
+        <span className={cn('font-medium', b.availableQty === 0 && 'text-muted')}>
           {formatNumber(b.availableQty)}
-          {b.lockedByCheckId ? <span className="block text-xs font-normal text-warning">Đang kiểm kho</span> : null}
+          {b.lockedByCheckId ? <span className="block text-[11px] font-normal text-warning">Đang kiểm kho</span> : null}
         </span>
       ),
     },
     ...(canFull
       ? ([
-          { key: 'cost', header: 'Giá vốn', align: 'right', render: (b) => formatCurrency(b.costPrice) },
-          {
-            key: 'actions',
-            header: 'Thao tác',
-            align: 'right',
-            render: (b) => (
-              <div className="flex items-center justify-end gap-2">
-                {canScheduleCheck && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      navigate('/inventory-checks/new', { state: { batchIds: [b.id] } })
-                    }}
-                  >
-                    Lên lịch kiểm
-                  </Button>
-                )}
-                <Link to={`/stock/${b.id}`} className="text-xs font-semibold text-accent hover:underline" onClick={(e) => e.stopPropagation()}>
-                  Chi tiết
-                </Link>
-              </div>
-            ),
-          },
-        ] as Column<StockBatchItem>[])
+        { key: 'cost', header: 'Giá vốn', align: 'right', className: 'px-2 font-medium tabular-nums', render: (b) => formatCurrency(b.costPrice) },
+        {
+          key: 'actions',
+          header: 'Thao tác',
+          align: 'right',
+          className: 'px-2',
+          render: (b) => (
+            <div className="flex items-center justify-end gap-1.5">
+              {canScheduleCheck && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="px-2 py-1 text-xs"
+                  title="Lên lịch kiểm kê lô này"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    navigate('/inventory-checks/new', { state: { batchIds: [b.id] } })
+                  }}
+                >
+                  Lịch kiểm
+                </Button>
+              )}
+              <Link to={`/stock/${b.id}`} className="text-xs font-medium text-accent hover:underline" onClick={(e) => e.stopPropagation()}>
+                Chi tiết
+              </Link>
+            </div>
+          ),
+        },
+      ] as Column<StockBatchItem>[])
       : []),
   ]
 
@@ -331,6 +360,8 @@ export function StockPage() {
           columns={columns}
           rows={batches.data?.data.items}
           rowKey={(b) => b.id}
+          groupBy={(b) => b.productId}
+          compact
           loading={batches.isLoading}
           error={batches.error ? getErrorMessage(batches.error) : null}
           onRetry={() => void batches.refetch()}
@@ -341,34 +372,34 @@ export function StockPage() {
           <div className="overflow-x-auto border-t border-line p-4">
             <div className="flex w-max min-w-full flex-nowrap items-center justify-between gap-3">
               <div className="flex w-max shrink-0 flex-nowrap items-center gap-2">
-              {selected.length > 0 ? (
-                <span aria-live="polite" className="mr-1 rounded-full bg-accent-soft px-3 py-2 text-sm font-semibold text-accent-strong">
-                  Đã chọn {selected.length} lô
-                </span>
-              ) : (
-                <span className="mr-1 flex items-center gap-2 text-sm text-muted">
-                  <Lightbulb className="size-4 shrink-0" aria-hidden="true" />
-                  Tích chọn lô phía trên để thực hiện thao tác hàng loạt.
-                </span>
-              )}
-              {canScheduleCheck && (
-                <Button size="md" variant="secondary" icon={<ClipboardCheck className="size-4" aria-hidden="true" />} disabled={selected.length === 0} onClick={() => navigate('/inventory-checks/new', { state: { batchIds: selected } })}>
-                  Lên lịch kiểm kê các lô đã chọn
-                </Button>
-              )}
-              {canDispose && (
-                <>
-                  <Button size="md" variant="secondary" icon={<Beaker className="size-4" aria-hidden="true" />} disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'TESTER' } })}>
-                    Xuất tester
+                {selected.length > 0 ? (
+                  <span aria-live="polite" className="mr-1 rounded-full bg-accent-soft px-3 py-2 text-sm font-semibold text-accent-strong">
+                    Đã chọn {selected.length} lô
+                  </span>
+                ) : (
+                  <span className="mr-1 flex items-center gap-2 text-sm text-muted">
+                    <Lightbulb className="size-4 shrink-0" aria-hidden="true" />
+                    Tích chọn lô phía trên để thực hiện thao tác hàng loạt.
+                  </span>
+                )}
+                {canScheduleCheck && (
+                  <Button size="md" variant="secondary" icon={<ClipboardCheck className="size-4" aria-hidden="true" />} disabled={selected.length === 0} onClick={() => navigate('/inventory-checks/new', { state: { batchIds: selected } })}>
+                    Lên lịch kiểm kê các lô đã chọn
                   </Button>
-                  <Button size="md" variant="secondary" icon={<TriangleAlert className="size-4" aria-hidden="true" />} className="border-danger/25 bg-danger-soft text-danger hover:bg-danger/10" disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'DESTROY' } })}>
-                    Đề xuất hủy
-                  </Button>
-                  <Button size="md" variant="secondary" icon={<RotateCcw className="size-4" aria-hidden="true" />} disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'RETURN_TO_SUPPLIER' } })}>
-                    Trả NCC
-                  </Button>
-                </>
-              )}
+                )}
+                {canDispose && (
+                  <>
+                    <Button size="md" variant="secondary" icon={<Beaker className="size-4" aria-hidden="true" />} disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'TESTER' } })}>
+                      Xuất tester
+                    </Button>
+                    <Button size="md" variant="secondary" icon={<TriangleAlert className="size-4" aria-hidden="true" />} className="border-danger/25 bg-danger-soft text-danger hover:bg-danger/10" disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'DESTROY' } })}>
+                      Đề xuất hủy
+                    </Button>
+                    <Button size="md" variant="secondary" icon={<RotateCcw className="size-4" aria-hidden="true" />} disabled={selected.length === 0} onClick={() => navigate('/disposals/new', { state: { batchIds: selected, issueType: 'RETURN_TO_SUPPLIER' } })}>
+                      Trả Nhà cung cấp
+                    </Button>
+                  </>
+                )}
               </div>
               <div className="shrink-0">
                 <Pagination page={batches.data.data.page} pageSize={batches.data.data.pageSize} totalItems={batches.data.data.totalItems} onPageChange={setPage} unit="lô" />

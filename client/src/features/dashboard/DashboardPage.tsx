@@ -11,7 +11,28 @@ import { formatCurrency, formatDate, formatDateTime, formatNumber } from '../../
 import { BarChart, Delta, Panel } from '../reports/charts'
 
 const lotColumns: Column<DashboardAlertLot>[] = [
-  { key: 'name', header: 'Sản phẩm', render: (l) => l.productName },
+  {
+    key: 'name',
+    header: 'Sản phẩm & SKU',
+    mergeByGroup: true,
+    render: (l) => (
+      <div>
+        <p className="font-medium">{l.productName}</p>
+        <p className="font-mono text-xs text-muted">{l.sku}</p>
+      </div>
+    ),
+    renderMerged: (l, count) => (
+      <div>
+        <p className="font-medium">{l.productName}</p>
+        <p className="font-mono text-xs text-muted">{l.sku}</p>
+        {count > 1 && (
+          <span className="mt-1 inline-block rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+            {count} lô
+          </span>
+        )}
+      </div>
+    ),
+  },
   { key: 'lot', header: 'Lô', render: (l) => <span className="font-mono text-xs">{l.lotCode}</span> },
   { key: 'exp', header: 'Hạn dùng', render: (l) => formatDate(l.expDate) },
   {
@@ -94,10 +115,10 @@ export function DashboardPage() {
               title="Lô cận hạn"
               right={canViewStock && <Link to="/stock" className="text-xs font-semibold text-accent hover:underline">Xem tồn kho</Link>}
             >
-              <DataTable columns={lotColumns} rows={data.stock.nearExpiry} rowKey={(l) => l.batchId} caption="Lô cận hạn" emptyTitle="Không có lô cận hạn" />
+              <DataTable columns={lotColumns} rows={data.stock.nearExpiry} rowKey={(l) => l.batchId} groupBy={(l) => l.sku} caption="Lô cận hạn" emptyTitle="Không có lô cận hạn" />
             </Panel>
             <Panel title="Lô đã hết hạn còn tồn">
-              <DataTable columns={lotColumns} rows={data.stock.expired} rowKey={(l) => l.batchId} caption="Lô hết hạn" emptyTitle="Không có lô hết hạn còn tồn" />
+              <DataTable columns={lotColumns} rows={data.stock.expired} rowKey={(l) => l.batchId} groupBy={(l) => l.sku} caption="Lô hết hạn" emptyTitle="Không có lô hết hạn còn tồn" />
             </Panel>
             <Panel title="Sản phẩm tồn dưới ngưỡng">
               <DataTable columns={lowColumns} rows={data.stock.lowStock} rowKey={(p) => p.productId} caption="Tồn dưới ngưỡng" emptyTitle="Không có sản phẩm dưới ngưỡng" />

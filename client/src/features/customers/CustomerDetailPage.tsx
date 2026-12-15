@@ -468,56 +468,54 @@ export function CustomerDetailPage() {
 
             <div className="rounded-3xl bg-white border border-[#ead9ce] shadow-2xs overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="w-full border-collapse text-left text-sm font-normal text-ink">
                   <thead>
-                    <tr className="bg-[#faf3ee] border-b border-[#eedfd6] text-[10px] font-extrabold uppercase tracking-wider text-[#876d60]">
-                      <th className="py-3.5 px-6">MÃ ĐƠN HÀNG</th>
-                      <th className="py-3.5 px-4">NGÀY GIỜ MUA</th>
-                      <th className="py-3.5 px-4">SẢN PHẨM CHÍNH</th>
-                      <th className="py-3.5 px-4 text-right">
-                        TỔNG THANH TOÁN
-                      </th>
-                      <th className="py-3.5 px-4 text-center">TÍCH ĐIỂM</th>
-                      <th className="py-3.5 px-4 text-center">TRẠNG THÁI</th>
-                      <th className="py-3.5 px-6 text-right">THAO TÁC</th>
+                    <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
+                      <th className="whitespace-nowrap px-4 py-3">Mã đơn hàng</th>
+                      <th className="whitespace-nowrap px-4 py-3">Ngày giờ mua</th>
+                      <th className="whitespace-nowrap px-4 py-3">Sản phẩm chính</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-right">Tổng thanh toán</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-center">Tích điểm</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-center">Trạng thái</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#f3e7df] text-xs">
+                  <tbody className="divide-y divide-line text-sm">
                     {orders.map((ord) => (
-                      <tr key={ord.orderCode} className="hover:bg-[#fdfaf8]">
-                        <td className="py-4 px-6 font-mono font-bold text-[#9a462d]">
+                      <tr key={ord.orderCode} className="hover:bg-card">
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium text-accent">
                           {ord.orderCode}
                         </td>
-                        <td className="py-4 px-4 font-mono text-[11px] text-[#5e473b]">
+                        <td className="whitespace-nowrap px-4 py-3 text-sm text-ink-soft">
                           {formatAnyDateTime(ord.purchasedAt)}
                         </td>
-                        <td className="py-4 px-4">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <div className="flex items-center gap-3">
-                            <span className="size-9 rounded-xl bg-[#faefe7] border border-[#ebd7ca] text-[#8f422a] font-mono text-[10px] font-extrabold grid place-items-center shrink-0">
+                            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-accent-soft/50 font-mono text-xs font-semibold text-accent">
                               {ord.brandShort}
                             </span>
                             <div>
-                              <p className="font-bold text-[#221712]">
+                              <p className="font-medium text-ink">
                                 {ord.mainProductName}
                               </p>
-                              <p className="text-[11px] text-[#8a7062] mt-0.5">
+                              <p className="mt-0.5 text-xs text-muted">
                                 {ord.subNote}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="py-4 px-4 text-right font-mono font-extrabold text-[#221712]">
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-ink">
                           {formatCurrency(ord.totalPaid)}
                         </td>
-                        <td className="py-4 px-4 text-center font-mono font-bold text-emerald-700">
+                        <td className="whitespace-nowrap px-4 py-3 text-center font-medium tabular-nums text-success">
                           +{ord.pointsEarned} pts
                         </td>
-                        <td className="py-4 px-4 text-center">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-bold">
+                        <td className="whitespace-nowrap px-4 py-3 text-center">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
                             ● Hoàn thành
                           </span>
                         </td>
-                        <td className="py-4 px-6 text-right">
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
                           <button
                             type="button"
                             onClick={() =>
@@ -525,7 +523,7 @@ export function CustomerDetailPage() {
                                 `Đang xem chi tiết hóa đơn ${ord.orderCode}`
                               )
                             }
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#faf1eb] hover:bg-[#f2dfd3] text-[#8f422a] text-[11px] font-bold cursor-pointer"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-accent-soft/60 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent-soft"
                           >
                             <span>Chi tiết</span>
                             <ArrowRight className="size-3" />

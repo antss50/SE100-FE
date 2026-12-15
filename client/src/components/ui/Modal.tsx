@@ -34,6 +34,8 @@ export function Modal({ open, title, onClose, children, footer, description, siz
 
   useEffect(() => {
     if (!open) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const previous = document.activeElement as HTMLElement | null
     const panel = panelRef.current
     const first = panel?.querySelector<HTMLElement>(FOCUSABLE)
@@ -63,6 +65,7 @@ export function Modal({ open, title, onClose, children, footer, description, siz
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {
+      document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', onKeyDown)
       previous?.focus?.()
     }

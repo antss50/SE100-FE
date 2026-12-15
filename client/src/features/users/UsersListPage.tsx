@@ -319,18 +319,18 @@ export function UsersListPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full border-collapse text-left text-sm font-normal text-ink">
             <thead>
-              <tr className="border-b border-[#f2e6de] bg-[#fdfaf8] text-[10px] font-bold uppercase tracking-wider text-[#907668]">
-                <th className="py-3.5 px-6">NHÂN VIÊN</th>
-                <th className="py-3.5 px-4">EMAIL & ĐIỆN THOẠI</th>
-                <th className="py-3.5 px-4">VAI TRÒ</th>
-                <th className="py-3.5 px-4">TRẠNG THÁI & BẢO MẬT</th>
-                <th className="py-3.5 px-4">ĐĂNG NHẬP / CA TRỰC</th>
-                <th className="py-3.5 px-6 text-right">THAO TÁC</th>
+              <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
+                <th className="whitespace-nowrap px-4 py-3">Nhân viên</th>
+                <th className="whitespace-nowrap px-4 py-3">Email &amp; điện thoại</th>
+                <th className="whitespace-nowrap px-4 py-3">Vai trò</th>
+                <th className="whitespace-nowrap px-4 py-3">Trạng thái &amp; bảo mật</th>
+                <th className="whitespace-nowrap px-4 py-3">Đăng nhập / ca trực</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f4eae3] text-xs">
+            <tbody className="divide-y divide-line text-sm">
               {users.map((staff) => {
                 const primaryRole = staff.roles[0] || 'CASHIER'
                 const roleMeta = getRoleBadgeMeta(primaryRole)
@@ -339,54 +339,54 @@ export function UsersListPage() {
                 return (
                   <tr
                     key={staff.id}
-                    className="hover:bg-[#fdf8f5] transition group"
+                    className="group transition hover:bg-card"
                   >
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3.5">
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="flex items-center gap-3">
                         <div className="relative shrink-0">
                           <div
-                            className={`size-10 rounded-full grid place-items-center text-xs font-bold border ${
+                            className={`grid size-9 place-items-center rounded-full border text-xs font-semibold ${
                               isLocked
-                                ? 'bg-stone-100 text-stone-600 border-stone-200'
-                                : 'bg-[#f4e3d8] text-[#783822] border-[#e5cbbd]'
+                                ? 'border-stone-200 bg-stone-100 text-stone-600'
+                                : 'border-line bg-accent-soft/60 text-accent'
                             }`}
                           >
                             {getInitials(staff.fullName)}
                           </div>
                           <span
-                            className={`size-2.5 rounded-full border-2 border-white absolute -bottom-0.5 -right-0.5 ${
-                              isLocked ? 'bg-red-600' : 'bg-emerald-600'
+                            className={`absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-white ${
+                              isLocked ? 'bg-danger' : 'bg-success'
                             }`}
                           />
                         </div>
                         <div>
                           <Link
                             to={`/users/${staff.employeeCode}`}
-                            className="font-bold text-[#221712] hover:text-[#9f432b] transition block"
+                            className="block font-medium text-ink transition hover:text-accent"
                           >
                             {staff.fullName}
                           </Link>
-                          <p className="text-[11px] text-[#8a7062] font-mono mt-0.5">
+                          <p className="mt-0.5 font-mono text-xs text-muted">
                             Mã NV:{' '}
-                            <strong className="text-[#4a372d]">
+                            <span className="font-medium text-ink-soft">
                               {staff.employeeCode}
-                            </strong>{' '}
+                            </span>{' '}
                             · @{staff.username}
                           </p>
                         </div>
                       </div>
                     </td>
 
-                    <td className="py-4 px-4">
-                      <p className="font-medium text-[#2c1e18]">{staff.email}</p>
-                      <p className="text-[11px] font-mono text-[#8a7062] mt-0.5">
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <p className="font-medium text-ink">{staff.email}</p>
+                      <p className="mt-0.5 font-mono text-xs text-muted">
                         {staff.phoneNumber}
                       </p>
                     </td>
 
-                    <td className="py-4 px-4">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold ${roleMeta.bgClass} ${roleMeta.textClass}`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${roleMeta.bgClass} ${roleMeta.textClass}`}
                       >
                         <span
                           className={`size-1.5 rounded-full ${roleMeta.dotClass}`}
@@ -395,47 +395,47 @@ export function UsersListPage() {
                       </span>
                     </td>
 
-                    <td className="py-4 px-4">
+                    <td className="whitespace-nowrap px-4 py-3">
                       {isLocked ? (
                         <div>
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-red-700">
+                          <span className="inline-flex items-center gap-1.5 font-medium text-danger">
                             <Lock className="size-3.5" />
                             <span>
                               {staff.lockReason || 'Tạm khóa bảo mật'}
                             </span>
                           </span>
                           {staff.lockedDate && (
-                            <p className="text-[11px] text-[#947b6e] mt-0.5">
+                            <p className="mt-0.5 text-xs text-muted">
                               Khóa ngày: {staff.lockedDate}
                             </p>
                           )}
                         </div>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-success">
                           <CheckCircle2 className="size-3.5" />
                           <span>Đang hoạt động</span>
                         </span>
                       )}
                     </td>
 
-                    <td className="py-4 px-4">
-                      <p className="font-bold text-[#221712]">
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <p className="font-medium text-ink">
                         {staff.lastLoginAt || 'Hôm nay 08:00'}
                       </p>
-                      <p className="text-[11px] text-[#856b5d] mt-0.5 flex items-center gap-1">
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
                         {!isLocked && (
-                          <span className="size-1.5 rounded-full bg-[#c96444]" />
+                          <span className="size-1.5 rounded-full bg-accent-bright" />
                         )}
                         <span>{staff.currentShiftLabel}</span>
                       </p>
                     </td>
 
-                    <td className="py-4 px-6 text-right">
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         <Link
                           to={`/users/${staff.employeeCode}`}
                           title="Xem chi tiết hoạt động nhân viên"
-                          className="p-2 rounded-xl text-[#7a6154] hover:bg-[#f6ece6] hover:text-[#221712] transition"
+                          className="rounded-xl p-2 text-muted transition hover:bg-accent-soft/60 hover:text-ink"
                         >
                           <Eye className="size-4" />
                         </Link>
@@ -447,7 +447,7 @@ export function UsersListPage() {
                             )
                           }
                           title="Đặt lại mật khẩu"
-                          className="p-2 rounded-xl text-[#7a6154] hover:bg-[#f6ece6] hover:text-[#221712] transition cursor-pointer"
+                          className="cursor-pointer rounded-xl p-2 text-muted transition hover:bg-accent-soft/60 hover:text-ink"
                         >
                           <RefreshCw className="size-4" />
                         </button>
@@ -460,10 +460,10 @@ export function UsersListPage() {
                               ? 'Mở khóa tài khoản'
                               : 'Khóa tài khoản tạm thời'
                           }
-                          className="p-2 rounded-xl text-[#7a6154] hover:bg-red-50 hover:text-red-700 transition cursor-pointer"
+                          className="cursor-pointer rounded-xl p-2 text-muted transition hover:bg-danger-soft hover:text-danger"
                         >
                           {isLocked ? (
-                            <Unlock className="size-4 text-amber-700" />
+                            <Unlock className="size-4 text-warning" />
                           ) : (
                             <Ban className="size-4" />
                           )}

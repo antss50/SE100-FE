@@ -311,19 +311,19 @@ export function CustomersListPage() {
       {/* Customers Table */}
       <div className="rounded-3xl bg-white border border-[#ead9ce] shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full border-collapse text-left text-sm font-normal text-ink">
             <thead>
-              <tr className="bg-[#faf3ee] border-b border-[#eedfd6] text-[10px] font-extrabold uppercase tracking-wider text-[#876d60]">
-                <th className="py-3.5 px-6">MÃ KHÁCH HÀNG</th>
-                <th className="py-3.5 px-4">KHÁCH HÀNG</th>
-                <th className="py-3.5 px-4">SỐ ĐIỆN THOẠI</th>
-                <th className="py-3.5 px-4">HẠNG THÀNH VIÊN</th>
-                <th className="py-3.5 px-4 text-right">ĐIỂM KHẢ DỤNG</th>
-                <th className="py-3.5 px-4 text-right">TỔNG CHI TIÊU</th>
-                <th className="py-3.5 px-6 text-right">TRẠNG THÁI</th>
+              <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
+                <th className="whitespace-nowrap px-4 py-3">Mã khách hàng</th>
+                <th className="whitespace-nowrap px-4 py-3">Khách hàng</th>
+                <th className="whitespace-nowrap px-4 py-3">Số điện thoại</th>
+                <th className="whitespace-nowrap px-4 py-3">Hạng thành viên</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Điểm khả dụng</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Tổng chi tiêu</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Trạng thái</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f3e7df] text-xs">
+            <tbody className="divide-y divide-line text-sm">
               {customers.map((cus) => {
                 const tierStyle = getTierBadgeStyle(cus.tier?.tierCode)
                 const isInactive = cus.status === 'INACTIVE'
@@ -331,9 +331,9 @@ export function CustomersListPage() {
                 return (
                   <tr
                     key={cus.id}
-                    className="hover:bg-[#fdfaf8] transition group"
+                    className="group transition hover:bg-card"
                   >
-                    <td className="py-4 px-6 font-mono font-bold text-[#9a462d]">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium text-accent">
                       <Link
                         to={`/customers/${cus.customerCode}`}
                         className="hover:underline"
@@ -342,15 +342,15 @@ export function CustomersListPage() {
                       </Link>
                     </td>
 
-                    <td className="py-4 px-4">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="size-10 rounded-full bg-[#f4e5dc] text-[#7c432b] border border-[#e6cfc1] grid place-items-center font-bold text-xs shrink-0">
+                        <div className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-accent-soft/60 text-xs font-semibold text-accent">
                           {getInitials(cus.fullName)}
                         </div>
                         <div>
                           <Link
                             to={`/customers/${cus.customerCode}`}
-                            className="font-bold text-[#221712] hover:text-[#9a462d] transition block"
+                            className="block font-medium text-ink transition hover:text-accent"
                           >
                             {cus.fullName}
                           </Link>
@@ -358,39 +358,39 @@ export function CustomersListPage() {
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 font-mono font-semibold text-[#221712]">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink">
                       {cus.phoneNumber}
                     </td>
 
-                    <td className="py-4 px-4">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold ${tierStyle.bgClass} ${tierStyle.textClass} ${tierStyle.borderClass}`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tierStyle.bgClass} ${tierStyle.textClass} ${tierStyle.borderClass}`}
                       >
                         <span>{tierStyle.icon}</span>
                         <span>{tierStyle.label}</span>
                       </span>
                     </td>
 
-                    <td className="py-4 px-4 text-right font-mono font-bold text-[#221712]">
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-ink">
                       {formatNumber(cus.rewardPoints)}{' '}
-                      <span className="text-[11px] font-normal text-[#8a7062]">
+                      <span className="text-xs font-normal text-muted">
                         pts
                       </span>
                     </td>
 
-                    <td className="py-4 px-4 text-right font-mono font-extrabold text-[#9a462d]">
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-accent">
                       {formatCurrency(cus.totalSpent)}
                     </td>
 
-                    <td className="py-4 px-6 text-right">
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
                       {isInactive ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 text-red-700 text-[11px] font-bold">
-                          <span className="size-1.5 rounded-full bg-red-600" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-0.5 text-xs font-semibold text-danger">
+                          <span className="size-1.5 rounded-full bg-danger" />
                           Ngừng HĐ
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f4ebe4] text-[#6d4c3b] text-[11px] font-bold">
-                          <span className="size-1.5 rounded-full bg-[#8c5233]" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft/60 px-2.5 py-0.5 text-xs font-semibold text-ink-soft">
+                          <span className="size-1.5 rounded-full bg-accent" />
                           Đang HĐ
                         </span>
                       )}
@@ -403,7 +403,7 @@ export function CustomersListPage() {
                 <tr>
                   <td
                     colSpan={7}
-                    className="py-10 text-center text-xs text-[#8a7062]"
+                    className="py-10 text-center text-sm text-muted"
                   >
                     Không tìm thấy khách hàng nào khớp với tiêu chí tra cứu.
                   </td>

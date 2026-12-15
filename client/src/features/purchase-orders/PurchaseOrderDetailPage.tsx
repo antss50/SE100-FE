@@ -61,12 +61,12 @@ export function PurchaseOrderDetailPage() {
   const previewWarnings = usePurchaseWarnings(
     order?.status === 'DRAFT'
       ? order.lines.map((l) => ({
-          productId: l.productId,
-          lotCode: l.lotCode,
-          expDate: l.expDate,
-          quantity: l.quantity,
-          unitCost: l.unitCost,
-        }))
+        productId: l.productId,
+        lotCode: l.lotCode,
+        expDate: l.expDate,
+        quantity: l.quantity,
+        unitCost: l.unitCost,
+      }))
       : []
   ).data
 
@@ -119,7 +119,7 @@ export function PurchaseOrderDetailPage() {
             <Button variant="secondary" icon={<Printer className="size-4" aria-hidden="true" />} onClick={() => {
               if (!printDocument({
                 title: 'Phiếu nhập hàng', code: order.poCode,
-                details: [['Trạng thái', order.status === 'COMPLETED' ? 'Đã nhập kho' : order.status === 'DRAFT' ? 'Nháp' : 'Đã hủy'], ['Nhà cung cấp', `${order.supplierName} (${order.supplierCode})`], ['Hóa đơn NCC', order.supplierInvoiceNo], ['Người lập', order.createdByName], ['Ngày lập', formatDateTime(order.createdAt)], ['Ngày nhập kho', order.confirmedAt ? formatDateTime(order.confirmedAt) : '—']],
+                details: [['Trạng thái', order.status === 'COMPLETED' ? 'Đã nhập kho' : order.status === 'DRAFT' ? 'Nháp' : 'Đã hủy'], ['Nhà cung cấp', `${order.supplierName} (${order.supplierCode})`], ['Hóa đơn Nhà cung cấp', order.supplierInvoiceNo], ['Người lập', order.createdByName], ['Ngày lập', formatDateTime(order.createdAt)], ['Ngày nhập kho', order.confirmedAt ? formatDateTime(order.confirmedAt) : '—']],
                 columns: ['Sản phẩm / SKU', 'Lô', 'NSX', 'HSD', 'SL', 'Giá nhập', 'Thành tiền'],
                 rows: order.lines.map((line) => [`${line.productName} / ${line.sku}`, line.lotCode, formatDate(line.mfgDate), formatDate(line.expDate), formatNumber(line.quantity), formatCurrency(line.unitCost), formatCurrency(line.lineTotal)]),
                 totals: [['Số sản phẩm', distinctProductCount], ['Tổng số lượng', formatNumber(order.totalQuantity)], ['Tổng tiền nhập', formatCurrency(order.totalAmount)]],
@@ -168,7 +168,7 @@ export function PurchaseOrderDetailPage() {
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase text-muted">Số hóa đơn NCC</dt>
+              <dt className="text-xs font-semibold uppercase text-muted">Số hóa đơn Nhà cung cấp</dt>
               <dd className="mt-1">{order.supplierInvoiceNo ?? '—'}</dd>
             </div>
             <div>
@@ -206,17 +206,17 @@ export function PurchaseOrderDetailPage() {
       )}
 
       <section className="overflow-x-auto rounded-2xl border border-line bg-white">
-        <table className="w-full border-collapse text-sm">
+        <table className="w-full border-collapse text-left text-sm font-normal text-ink">
           <caption className="sr-only">Các dòng lô của phiếu nhập</caption>
           <thead>
-            <tr className="border-b border-line bg-card text-left text-xs font-semibold uppercase text-muted">
-              <th className="px-4 py-3">Sản phẩm & SKU</th>
-              <th className="px-4 py-3">Mã lô</th>
-              <th className="px-4 py-3">NSX</th>
-              <th className="px-4 py-3">HSD</th>
-              <th className="px-4 py-3 text-right">SL</th>
-              <th className="px-4 py-3 text-right">Giá nhập</th>
-              <th className="px-4 py-3 text-right">Thành tiền</th>
+            <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
+              <th className="whitespace-nowrap px-4 py-3">Sản phẩm &amp; SKU</th>
+              <th className="whitespace-nowrap px-4 py-3">Mã lô</th>
+              <th className="whitespace-nowrap px-4 py-3">NSX</th>
+              <th className="whitespace-nowrap px-4 py-3">HSD</th>
+              <th className="whitespace-nowrap px-4 py-3 text-right">SL</th>
+              <th className="whitespace-nowrap px-4 py-3 text-right">Giá nhập</th>
+              <th className="whitespace-nowrap px-4 py-3 text-right">Thành tiền</th>
             </tr>
           </thead>
           <tbody>
@@ -230,13 +230,13 @@ export function PurchaseOrderDetailPage() {
               productGroups.map((group) => (
                 <Fragment key={group.productId}>
                   {group.lines.map((l, idx) => (
-                    <tr key={l.id} className="border-t border-line hover:bg-card/40">
+                    <tr key={l.id} className={idx === 0 ? 'border-t border-line hover:bg-accent-soft/30' : 'border-t border-line/50 hover:bg-accent-soft/30'}>
                       {idx === 0 && (
                         <td
                           rowSpan={group.lines.length}
-                          className="border-r border-line/60 px-4 py-3 align-top"
+                          className={group.lines.length > 1 ? 'whitespace-nowrap border-r border-line bg-white px-4 py-3 align-middle' : 'whitespace-nowrap px-4 py-3 align-middle'}
                         >
-                          <p className="font-semibold text-ink">{group.productName}</p>
+                          <p className="font-medium text-ink">{group.productName}</p>
                           <p className="font-mono text-xs text-muted">{group.sku}</p>
                           {group.lines.length > 1 && (
                             <span className="mt-1 inline-block rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
@@ -245,12 +245,12 @@ export function PurchaseOrderDetailPage() {
                           )}
                         </td>
                       )}
-                      <td className="px-4 py-3 font-mono">{l.lotCode}</td>
-                      <td className="px-4 py-3">{formatDate(l.mfgDate)}</td>
-                      <td className="px-4 py-3">{formatDate(l.expDate)}</td>
-                      <td className="px-4 py-3 text-right">{formatNumber(l.quantity)}</td>
-                      <td className="px-4 py-3 text-right">{formatCurrency(l.unitCost)}</td>
-                      <td className="px-4 py-3 text-right font-semibold">{formatCurrency(l.lineTotal)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium">{l.lotCode}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{formatDate(l.mfgDate)}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{formatDate(l.expDate)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatNumber(l.quantity)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatCurrency(l.unitCost)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">{formatCurrency(l.lineTotal)}</td>
                     </tr>
                   ))}
                 </Fragment>

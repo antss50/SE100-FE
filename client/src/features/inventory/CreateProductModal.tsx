@@ -15,6 +15,8 @@ import {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
+import { useCan } from '../../app/usePermission'
 import { ApiClientError } from '../../lib/api-client'
 import {
   normalizeProductImages,
@@ -129,8 +131,49 @@ export function CreateProductModal({
     () => editingProduct?.status || 'ACTIVE'
   )
 
+  const canDiscontinueProduct = useCan('PRODUCT_MANAGE') && useCan('STOCK_DISPOSAL_APPROVE')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const previousFocus = document.activeElement as HTMLElement | null
+    dialogRef.current?.focus()
+
+    const FOCUSABLE =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        e.stopPropagation()
+        onClose()
+        return
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return
+      const items = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE))
+      if (items.length === 0) {
+        e.preventDefault()
+        return
+      }
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', onKeyDown)
+      previousFocus?.focus?.()
+    }
+  }, [isOpen, isSubmitting, onClose])
 
   // UC-PROD-05: Xem chi tiết sản phẩm GET /api/v1/products/{sku}
   useEffect(() => {
@@ -305,7 +348,7 @@ export function CreateProductModal({
 
   // UC-PROD-07 & UC-PROD-08: Ngừng kinh doanh / Khôi phục sản phẩm
   const handleToggleProductStatus = async () => {
-    if (!editingProduct) return
+    if (!editingProduct || !canDiscontinueProduct) return
     if (status === 'ACTIVE' && currentStock > 0 && onRequestDiscontinueWithStock) {
       onClose()
       onRequestDiscontinueWithStock({
@@ -443,14 +486,24 @@ export function CreateProductModal({
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-[#ead8ce] shadow-2xl">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[#ead8ce] bg-white shadow-2xl outline-none"
+      >
         {/* Top Modal Header */}
         <div className="bg-[#f9ebe2] px-6 py-4 flex items-center justify-between border-b border-[#edd9cd] shrink-0">
           <div className="flex items-center gap-2.5">
             <PlusSquare className="size-5 text-[#9a3b20]" />
-            <h3 className="text-base font-extrabold text-[#221712]">
+            <h3 className="text-base font-semibold text-ink">
               {editingProduct
                 ? `Chi tiết & Cập nhật Sản phẩm (${editingProduct.sku})`
                 : 'Khởi tạo Sản phẩm mới'}
@@ -458,6 +511,7 @@ export function CreateProductModal({
           </div>
           <button
             type="button"
+            aria-label="Đóng"
             onClick={onClose}
             className="rounded-lg p-1.5 text-[#5e473b] hover:bg-black/5 cursor-pointer"
           >
@@ -474,12 +528,12 @@ export function CreateProductModal({
           <div className="p-6 space-y-6">
             {/* SECTION 1: THÔNG TIN ĐỊNH DANH & PHÂN LOẠI */}
             <div className="space-y-4">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#8c673a]">
-                1. THÔNG TIN ĐỊNH DANH & PHÂN LOẠI
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                1. Thông tin định danh &amp; phân loại
               </p>
 
               <div>
-                <label className="block text-xs font-bold text-[#221712]">
+                <label className="block text-xs font-medium text-ink-soft">
                   Tên sản phẩm mỹ phẩm niêm yết *
                 </label>
                 <input
@@ -495,13 +549,13 @@ export function CreateProductModal({
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-[#221712]">
+                    <label className="block text-xs font-medium text-ink-soft">
                       Thương hiệu mỹ phẩm *
                     </label>
                     <button
                       type="button"
                       onClick={onOpenCreateBrand}
-                      className="text-[11px] font-bold text-[#9a462d] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-accent hover:underline cursor-pointer"
                     >
                       + Thêm thương hiệu mới
                     </button>
@@ -513,7 +567,7 @@ export function CreateProductModal({
                       setBrandCode(nextBrandCode)
                       if (!editingProduct) setSku(generateProductSku(nextBrandCode))
                     }}
-                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3 text-sm font-medium text-[#221712] outline-none transition"
+                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3 text-sm text-[#221712] outline-none transition"
                   >
                     {brands.map((b) => (
                       <option key={b.brandCode} value={b.brandCode}>
@@ -525,13 +579,13 @@ export function CreateProductModal({
 
                 <div>
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-[#221712]">
-                      Mã Danh mục nội bộ *
+                    <label className="block text-xs font-medium text-ink-soft">
+                      Mã danh mục nội bộ *
                     </label>
                     <button
                       type="button"
                       onClick={onOpenCreateCategory}
-                      className="text-[11px] font-bold text-[#9a462d] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-accent hover:underline cursor-pointer"
                     >
                       + Tạo danh mục
                     </button>
@@ -539,7 +593,7 @@ export function CreateProductModal({
                   <select
                     value={categoryCode}
                     onChange={(e) => setCategoryCode(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3 text-sm font-medium text-[#221712] outline-none transition"
+                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3 text-sm text-[#221712] outline-none transition"
                   >
                     {categories.map((cat) => (
                       <option key={cat.categoryCode} value={cat.categoryCode}>
@@ -553,10 +607,10 @@ export function CreateProductModal({
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-[#221712]">
+                    <label className="block text-xs font-medium text-ink-soft">
                       Mã SKU nội bộ *
                     </label>
-                    <span className="text-[10px] font-semibold text-[#8c7265]">
+                    <span className="text-[11px] font-normal text-muted">
                       (Có thể tự chỉnh sửa)
                     </span>
                   </div>
@@ -565,14 +619,14 @@ export function CreateProductModal({
                     value={sku}
                     onChange={(e) => setSku(e.target.value)}
                     placeholder="SKU-EL-ANR50"
-                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3 font-mono text-sm font-bold text-[#221712] outline-none transition"
+                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3 font-mono text-sm font-medium text-[#221712] outline-none transition"
                     required
                   />
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-[#221712]">
+                    <label className="block text-xs font-medium text-ink-soft">
                       Mã vạch quốc tế (EAN-13)
                     </label>
                     <button
@@ -589,7 +643,7 @@ export function CreateProductModal({
                     value={barcode}
                     onChange={(e) => setBarcode(e.target.value)}
                     placeholder="887167485488"
-                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3 font-mono text-sm font-semibold text-[#221712] outline-none transition"
+                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3 font-mono text-sm text-[#221712] outline-none transition"
                   />
                 </div>
               </div>
@@ -597,15 +651,15 @@ export function CreateProductModal({
 
             {/* SECTION 2: QUY CÁCH & HẠN DÙNG KHUYẾN NGHỊ */}
             <div className="space-y-4">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#8c673a]">
-                2. QUY CÁCH & HẠN DÙNG KHUYẾN NGHỊ
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                2. Quy cách &amp; hạn dùng khuyến nghị
               </p>
 
               {/* Bố cục đồng bộ 3 cột: Đơn vị tính | Dung tích/Trọng lượng | Hạn sử dụng tối đa */}
               <div className="grid sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-[#221712]">
-                    ĐƠN VỊ TÍNH / BAO BÌ *
+                  <label className="block text-xs font-medium text-ink-soft">
+                    Đơn vị tính / bao bì *
                   </label>
                   <div className="mt-1.5 flex items-center rounded-xl bg-[#fceddf]/70 border border-transparent focus-within:border-[#d57252] focus-within:bg-white px-3 py-2.5">
                     <Package aria-hidden="true" className="mr-2 size-4 shrink-0 text-[#b95738]" />
@@ -613,7 +667,7 @@ export function CreateProductModal({
                       value={unit}
                       onChange={(e) => handleUnitChange(e.target.value)}
                       aria-label="Đơn vị tính / Bao bì"
-                      className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-[#221712] outline-none cursor-pointer"
+                      className="min-w-0 flex-1 bg-transparent text-sm text-[#221712] outline-none cursor-pointer"
                     >
                       {UNIT_OPTIONS.map((u) => (
                         <option key={u} value={u}>
@@ -625,8 +679,8 @@ export function CreateProductModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#221712]">
-                    DUNG TÍCH / TRỌNG LƯỢNG *
+                  <label className="block text-xs font-medium text-ink-soft">
+                    Dung tích / trọng lượng *
                   </label>
                   <div className="mt-1.5 flex w-full overflow-hidden rounded-xl bg-[#fceddf]/70 border border-transparent focus-within:border-[#d57252] focus-within:bg-white">
                     <NumberInput
@@ -636,13 +690,13 @@ export function CreateProductModal({
                       onChange={(e) => setVolume(e.target.value)}
                       placeholder="50"
                       aria-label="Dung tích hoặc trọng lượng"
-                      className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-xs font-mono font-semibold text-[#221712] outline-none"
+                      className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm font-mono text-[#221712] outline-none"
                     />
                     <select
                       value={volumeUnit}
                       onChange={(e) => setVolumeUnit(e.target.value)}
                       aria-label="Đơn vị dung tích"
-                      className="border-l border-[#e5d2c5]/60 bg-transparent px-2.5 py-2.5 text-xs font-semibold text-[#6e5446] outline-none cursor-pointer"
+                      className="border-l border-[#e5d2c5]/60 bg-transparent px-2.5 py-2.5 text-xs font-medium text-[#6e5446] outline-none cursor-pointer"
                     >
                       {VOLUME_UNITS.map((u) => (
                         <option key={u} value={u}>{u}</option>
@@ -652,8 +706,8 @@ export function CreateProductModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#221712]">
-                    HẠN SỬ DỤNG TỐI ĐA
+                  <label className="block text-xs font-medium text-ink-soft">
+                    Hạn sử dụng tối đa
                   </label>
                   <div className="mt-1.5 flex w-full overflow-hidden rounded-xl border border-transparent bg-[#fceddf]/70 focus-within:border-[#d57252] focus-within:bg-white">
                     <NumberInput
@@ -663,9 +717,9 @@ export function CreateProductModal({
                       placeholder="Không giới hạn"
                       value={shelfLifeMonths}
                       onChange={(e) => setShelfLifeMonths(e.target.value)}
-                      className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-xs font-semibold text-[#5a5a5a] outline-none"
+                      className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-sm text-[#221712] outline-none"
                     />
-                    <select value={shelfLifeUnit} onChange={(e) => setShelfLifeUnit(e.target.value as typeof shelfLifeUnit)} aria-label="Maximum shelf life unit" className="w-20 shrink-0 border-l border-[#e5d2c5]/60 bg-transparent px-2 py-2.5 text-xs font-semibold text-[#221712] outline-none cursor-pointer"><option value="days">{"Ng\u00e0y"}</option><option value="months">{"Th\u00e1ng"}</option><option value="years">{"N\u0103m"}</option></select>
+                    <select value={shelfLifeUnit} onChange={(e) => setShelfLifeUnit(e.target.value as typeof shelfLifeUnit)} aria-label="Maximum shelf life unit" className="w-20 shrink-0 border-l border-[#e5d2c5]/60 bg-transparent px-2 py-2.5 text-xs font-medium text-[#221712] outline-none cursor-pointer"><option value="days">{"Ng\u00e0y"}</option><option value="months">{"Th\u00e1ng"}</option><option value="years">{"N\u0103m"}</option></select>
                   </div>
                 </div>
               </div>
@@ -673,10 +727,10 @@ export function CreateProductModal({
               {/* Loại da thích hợp */}
               <div className="pt-1">
                 <div className="flex items-center justify-between mb-2">
-                  <label className="block text-xs font-bold text-[#221712]">
-                    LOẠI DA THÍCH HỢP *
+                  <label className="block text-xs font-medium text-ink-soft">
+                    Loại da thích hợp *
                   </label>
-                  <span className="text-[10px] text-[#8a6a58]">Có thể chọn nhiều tiêu chí hoặc chọn Tất cả</span>
+                  <span className="text-[11px] text-muted">Có thể chọn nhiều tiêu chí hoặc chọn Tất cả</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {SKIN_OPTIONS.map((s) => (
@@ -685,7 +739,7 @@ export function CreateProductModal({
                       type="button"
                       aria-pressed={skinTypes.includes(s.code)}
                       onClick={() => handleSkinTypeChange(s.code)}
-                      className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d57252]/40 cursor-pointer ${
+                      className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d57252]/40 cursor-pointer ${
                         skinTypes.includes(s.code)
                           ? 'border-[#b95738] bg-[#b95738] text-white shadow-sm'
                           : 'border-[#e5d2c5] bg-white text-[#6e5446] hover:border-[#d57252] hover:bg-[#faeee7]'
@@ -705,18 +759,18 @@ export function CreateProductModal({
 
             {/* SECTION 3: GIÁ BÁN NIÊM YẾT, VAT & ĐỊNH MỨC AN TOÀN */}
             <div className="space-y-4">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#8c673a]">
-                3. GIÁ BÁN NIÊM YẾT, VAT & ĐỊNH MỨC AN TOÀN
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                3. Giá bán niêm yết, VAT &amp; định mức an toàn
               </p>
 
               <div className="grid sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-[#221712]">
+                    <label className="block text-xs font-medium text-ink-soft">
                       Giá bán lẻ niêm yết (VND) *
                     </label>
                     {editingProduct && (
-                      <span className="text-[10px] font-medium text-[#8a6a58]">
+                      <span className="text-[11px] font-normal text-muted">
                         Áp dụng cho đơn lập sau khi lưu
                       </span>
                     )}
@@ -726,19 +780,19 @@ export function CreateProductModal({
                     value={retailPriceDisplay}
                     onChange={(e) => handlePriceChange(e.target.value)}
                     placeholder="3.550.000"
-                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3 font-mono text-base font-extrabold text-[#9a3b20] outline-none transition"
+                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3 font-mono text-base font-semibold text-[#9a3b20] outline-none transition"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#221712]">
+                  <label className="block text-xs font-medium text-ink-soft">
                     Thuế suất VAT *
                   </label>
                   <select
                     value={taxRatePercent}
                     onChange={(e) => setTaxRatePercent(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3.5 text-sm font-semibold text-[#221712] outline-none transition"
+                    className="mt-1.5 w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white px-4 py-3.5 text-sm text-[#221712] outline-none transition"
                   >
                     <option value="10%">10% (0.10)</option>
                     <option value="8%">8% (0.08)</option>
@@ -750,7 +804,7 @@ export function CreateProductModal({
 
               <div className="grid sm:grid-cols-2 gap-x-6 gap-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-[#221712]">
+                  <label className="block text-xs font-medium text-ink-soft">
                     Định mức tồn an toàn (Min stock)
                   </label>
                   <div className="mt-1.5 relative">
@@ -759,7 +813,7 @@ export function CreateProductModal({
                       min={0}
                       value={minStockAlert}
                       onChange={(e) => setMinStockAlert(e.target.value)}
-                      className="w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white pl-4 pr-16 py-3 font-mono text-sm font-bold text-[#221712] outline-none transition"
+                      className="w-full rounded-xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white pl-4 pr-16 py-3 font-mono text-sm font-medium text-[#221712] outline-none transition"
                     />
                     <span className="absolute right-4 top-3 text-xs text-[#695246]">
                       Đơn vị
@@ -768,7 +822,7 @@ export function CreateProductModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#221712]">NGƯỠNG CẢNH BÁO CẬN HẠN</label>
+                  <label className="block text-xs font-medium text-ink-soft">Ngưỡng cảnh báo cận hạn</label>
                   <div className="mt-1.5 flex w-full overflow-hidden rounded-xl border border-transparent bg-[#fceddf]/70 focus-within:border-[#d57252] focus-within:bg-white">
                     <NumberInput
                       type="number"
@@ -776,20 +830,20 @@ export function CreateProductModal({
                       step={1}
                       value={expiryWarningDays}
                       onChange={(e) => setExpiryWarningDays(e.target.value)}
-                      className="min-w-0 flex-1 bg-transparent px-4 py-3 font-mono text-sm font-bold text-[#221712] outline-none"
+                      className="min-w-0 flex-1 bg-transparent px-4 py-3 font-mono text-sm font-medium text-[#221712] outline-none"
                     />
-                    <select value={expiryWarningUnit} onChange={(e) => setExpiryWarningUnit(e.target.value as typeof expiryWarningUnit)} aria-label="Expiry warning unit" className="w-28 shrink-0 border-l border-[#e5d2c5]/60 bg-transparent px-3 py-2.5 text-xs font-semibold text-[#221712] outline-none cursor-pointer"><option value="days">{"Ng\u00e0y"}</option><option value="months">{"Th\u00e1ng"}</option><option value="years">{"N\u0103m"}</option></select>
+                    <select value={expiryWarningUnit} onChange={(e) => setExpiryWarningUnit(e.target.value as typeof expiryWarningUnit)} aria-label="Expiry warning unit" className="w-28 shrink-0 border-l border-[#e5d2c5]/60 bg-transparent px-3 py-2.5 text-xs font-medium text-[#221712] outline-none cursor-pointer"><option value="days">{"Ng\u00e0y"}</option><option value="months">{"Th\u00e1ng"}</option><option value="years">{"N\u0103m"}</option></select>
                   </div>
                 </div>
 
                 {editingProduct && (
                   <div className="rounded-2xl bg-[#fbf4ef] border border-[#ebd9ce] p-3 flex items-center justify-between gap-2">
                     <div>
-                      <p className="text-[11px] font-bold text-[#6e5446]">
+                      <p className="text-xs font-medium text-ink-soft">
                         Trạng thái kinh doanh
                       </p>
                       <span
-                        className={`mt-1 inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                        className={`mt-1 inline-block px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           status === 'ACTIVE'
                             ? 'bg-emerald-50 text-emerald-700'
                             : 'bg-zinc-200 text-zinc-700'
@@ -801,34 +855,36 @@ export function CreateProductModal({
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => handleToggleProductStatus()}
-                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                        status === 'ACTIVE'
-                          ? 'bg-red-50 hover:bg-red-100 text-red-700 border border-red-200'
-                          : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
-                      }`}
-                    >
-                      {status === 'ACTIVE' ? (
-                        <>
-                          <Ban className="size-3.5" />
-                          <span>Ngừng KD</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="size-3.5" />
-                          <span>Khôi phục</span>
-                        </>
-                      )}
-                    </button>
+                    {canDiscontinueProduct && (
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => handleToggleProductStatus()}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                          status === 'ACTIVE'
+                            ? 'bg-red-50 hover:bg-red-100 text-red-700 border border-red-200'
+                            : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
+                        }`}
+                      >
+                        {status === 'ACTIVE' ? (
+                          <>
+                            <Ban className="size-3.5" />
+                            <span>Ngừng KD</span>
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="size-3.5" />
+                            <span>Khôi phục</span>
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#221712]">
+                <label className="block text-xs font-medium text-ink-soft">
                   Mô tả sản phẩm
                 </label>
                 <textarea
@@ -836,18 +892,18 @@ export function CreateProductModal({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Nhập mô tả chi tiết..."
-                  className="mt-1.5 w-full rounded-2xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white p-4 text-xs italic text-[#221712] placeholder:text-[#7e675c] outline-none transition"
+                  className="mt-1.5 w-full rounded-2xl bg-[#fceddf]/70 border border-transparent focus:border-[#d57252] focus:bg-white p-4 text-sm text-[#221712] placeholder:text-[#7e675c] outline-none transition"
                 />
               </div>
 
               {/* Image Upload Dropzone */}
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-[#221712]">
-                    Hình ảnh mỹ phẩm sản phẩm
+                  <label className="block text-xs font-medium text-ink-soft">
+                    Hình ảnh sản phẩm
                   </label>
                   {isUploadingImage && (
-                    <span className="text-[11px] font-bold text-[#9a3b20]">
+                    <span className="text-xs font-medium text-accent">
                       Đang đồng bộ ảnh...
                     </span>
                   )}
@@ -865,8 +921,8 @@ export function CreateProductModal({
                   className="mt-1.5 rounded-2xl bg-[#fceddf]/70 hover:bg-[#fae3d0] border border-dashed border-[#dfb9a3] p-6 text-center cursor-pointer transition"
                 >
                   <CloudUpload className="size-7 text-[#7d5a3b] mx-auto" />
-                  <p className="mt-2 text-sm font-extrabold text-[#221712]">
-                    Kéo thả ảnh hoặc Bấm để tải lên (multipart/form-data: files)
+                  <p className="mt-2 text-sm font-medium text-ink">
+                    Kéo thả ảnh hoặc bấm để tải lên
                   </p>
                   <p className="mt-1 text-xs text-[#695246]">
                     Hỗ trợ JPG, PNG, WebP tối đa 5 ảnh/lần, mỗi ảnh tối đa 5MB
@@ -909,7 +965,7 @@ export function CreateProductModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2.5 rounded-2xl bg-[#a3a3a3] hover:bg-[#8f8f8f] text-black font-bold text-sm transition cursor-pointer"
+              className="px-6 py-2.5 rounded-2xl bg-[#a3a3a3] hover:bg-[#8f8f8f] text-black font-semibold text-sm transition cursor-pointer"
             >
               Hủy bỏ
             </button>
@@ -917,7 +973,7 @@ export function CreateProductModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-6 py-2.5 rounded-2xl bg-[#d97757] hover:bg-[#c46344] text-white font-bold text-sm shadow-sm transition cursor-pointer disabled:opacity-60"
+              className="px-6 py-2.5 rounded-2xl bg-[#d97757] hover:bg-[#c46344] text-white font-semibold text-sm shadow-sm transition cursor-pointer disabled:opacity-60"
             >
               {isSubmitting
                 ? 'Đang lưu...'
@@ -928,6 +984,7 @@ export function CreateProductModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

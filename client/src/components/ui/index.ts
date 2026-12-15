@@ -1,7 +1,7 @@
 export { Button, type ButtonProps, type ButtonVariant } from './Button'
 export { cn } from './cn'
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog'
-export { DataTable, type Column, type DataTableProps } from './DataTable'
+export { DataTable, groupRowsByKey, type Column, type DataTableProps } from './DataTable'
 export { PageHeader, StatCard, StatusBadge, type Crumb, type StatusTone } from './Display'
 export { EmptyState, ErrorState, LoadingState } from './Feedback'
 export { FieldShell, Input, Select, type SelectOption } from './Input'

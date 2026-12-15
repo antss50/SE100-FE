@@ -85,10 +85,30 @@ export function InventoryCheckDetailPage() {
   if (error || !check) return <ErrorState message={getErrorMessage(error, 'Không tìm thấy phiếu kiểm kho')} onRetry={() => void refetch()} />
 
   const columns: Column<InventoryCheckLine>[] = [
-    { key: 'index', header: 'STT', render: (l) => check.lines.findIndex((line) => line.id === l.id) + 1 },
-    { key: 'sku', header: 'Mã sản phẩm', render: (l) => <span className="font-mono text-xs">{l.sku}</span> },
-    { key: 'product', header: 'Tên sản phẩm', render: (l) => l.productName },
-    ...(check.checkType === 'WAREHOUSE' ? [{ key: 'lot', header: 'Mã lô', render: (l: InventoryCheckLine) => l.lotCode } as Column<InventoryCheckLine>] : []),
+    { key: 'index', header: 'STT', render: (_l, index) => index + 1 },
+    {
+      key: 'product',
+      header: 'Sản phẩm & SKU',
+      mergeByGroup: true,
+      render: (l) => (
+        <div>
+          <p className="font-medium">{l.productName}</p>
+          <p className="font-mono text-xs text-muted">{l.sku}</p>
+        </div>
+      ),
+      renderMerged: (l, count) => (
+        <div>
+          <p className="font-medium">{l.productName}</p>
+          <p className="font-mono text-xs text-muted">{l.sku}</p>
+          {count > 1 && (
+            <span className="mt-1 inline-block rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+              {count} lô
+            </span>
+          )}
+        </div>
+      ),
+    },
+    ...(check.checkType === 'WAREHOUSE' ? [{ key: 'lot', header: 'Mã lô', render: (l: InventoryCheckLine) => <span className="font-mono text-xs">{l.lotCode}</span> } as Column<InventoryCheckLine>] : []),
     ...(check.checkType === 'WAREHOUSE' ? [{ key: 'exp', header: 'Hạn sử dụng', render: (l: InventoryCheckLine) => formatDate(l.expDate) } as Column<InventoryCheckLine>] : []),
     { key: 'snap', header: check.checkType === 'DISPLAY' ? 'SL trưng bày theo hệ thống' : 'SL trong kho theo hệ thống', align: 'right', render: (l) => formatNumber(l.snapshotQty) },
     { key: 'counted', header: 'SL thực tế', align: 'right', render: (l) => (l.countedQty === null ? '—' : formatNumber(l.countedQty)) },
@@ -150,7 +170,7 @@ export function InventoryCheckDetailPage() {
         <section className="rounded-2xl border border-line bg-white p-5">
           <h2 className="text-sm font-bold">Phiếu từ lịch này</h2>
           <p className="mt-2 text-sm text-muted">{check.checkType === 'DISPLAY' ? `${check.productIds?.length ?? 0} sản phẩm` : `${check.batchIds?.length ?? 0} lô`} được phân công. Lịch chưa chụp tồn và chưa khóa hàng.</p>
-          {history.length === 0 ? <p className="mt-2 text-sm text-muted">Chưa có phiếu kiểm kê.</p> : <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-muted"><th className="p-2">Mã phiếu</th><th className="p-2">Thời gian bắt đầu</th><th className="p-2">Nhân viên thực hiện</th><th className="p-2">Trạng thái</th><th className="p-2">Lý do hủy</th><th className="p-2">Thao tác</th></tr></thead><tbody>{history.map((item) => <tr key={item.id} className="border-b border-line"><td className="p-2 font-mono">{item.checkCode}</td><td className="p-2">{formatDateTime(item.snapshotAt)}</td><td className="p-2">{item.assignedToName ?? '—'}</td><td className="p-2"><InventoryCheckStatusBadge status={item.status} /></td><td className="p-2">{item.cancelReason ?? '—'}</td><td className="p-2"><button type="button" className="text-accent hover:underline" onClick={() => navigate(`/inventory-checks/${item.id}`)}>Xem chi tiết</button></td></tr>)}</tbody></table></div>}
+          {history.length === 0 ? <p className="mt-2 text-sm text-muted">Chưa có phiếu kiểm kê.</p> : <div className="mt-3 overflow-x-auto rounded-xl border border-line"><table className="w-full border-collapse text-left text-sm font-normal text-ink"><thead><tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted"><th className="whitespace-nowrap px-4 py-3">Mã phiếu</th><th className="whitespace-nowrap px-4 py-3">Thời gian bắt đầu</th><th className="whitespace-nowrap px-4 py-3">Nhân viên thực hiện</th><th className="whitespace-nowrap px-4 py-3">Trạng thái</th><th className="whitespace-nowrap px-4 py-3">Lý do hủy</th><th className="whitespace-nowrap px-4 py-3">Thao tác</th></tr></thead><tbody>{history.map((item) => <tr key={item.id} className="border-t border-line"><td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium">{item.checkCode}</td><td className="whitespace-nowrap px-4 py-3">{formatDateTime(item.snapshotAt)}</td><td className="whitespace-nowrap px-4 py-3">{item.assignedToName ?? '—'}</td><td className="whitespace-nowrap px-4 py-3"><InventoryCheckStatusBadge status={item.status} /></td><td className="whitespace-nowrap px-4 py-3">{item.cancelReason ?? '—'}</td><td className="whitespace-nowrap px-4 py-3"><button type="button" className="font-medium text-accent hover:underline" onClick={() => navigate(`/inventory-checks/${item.id}`)}>Xem chi tiết</button></td></tr>)}</tbody></table></div>}
         </section>
       )}
       {check.scheduleId && <button type="button" onClick={() => navigate(`/inventory-checks/${check.scheduleId}`)} className="text-sm text-accent underline">Xem lịch kiểm kê gốc</button>}
@@ -208,7 +228,7 @@ export function InventoryCheckDetailPage() {
       ) : check.recordType !== 'SCHEDULE' ? (
         <section className="rounded-2xl border border-line bg-white">
           <h2 className="border-b border-line p-4 text-sm font-bold text-ink">Đối chiếu kết quả kiểm kê</h2>
-          <DataTable caption={check.checkType === 'DISPLAY' ? 'Kết quả kiểm kê theo sản phẩm' : 'Kết quả kiểm kê từng lô'} columns={columns} rows={check.lines} rowKey={(l) => l.id} />
+          <DataTable caption={check.checkType === 'DISPLAY' ? 'Kết quả kiểm kê theo sản phẩm' : 'Kết quả kiểm kê từng lô'} columns={columns} rows={check.lines} rowKey={(l) => l.id} groupBy={(l) => l.productId} />
           <dl className="grid gap-4 border-t border-line p-4 text-sm sm:grid-cols-4">
             <Info label="Số dòng đã kiểm" value={`${check.lineCount} dòng`} />
             <Info label="Số dòng chênh lệch" value={check.submittedAt ? `${check.differenceLineCount} dòng` : '—'} />

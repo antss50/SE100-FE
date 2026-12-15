@@ -90,6 +90,58 @@ describe('DataTable', () => {
     render(<DataTable columns={columns} rows={[{ id: 1, name: 'Serum A' }]} rowKey={(r) => r.id} />)
     expect(screen.getByRole('cell', { name: 'Serum A' })).toBeInTheDocument()
   })
+
+  it('gộp ô Sản phẩm & SKU bằng rowSpan khi sản phẩm có từ 2 lô trở lên và giữ riêng các cột còn lại', () => {
+    interface Row {
+      id: number
+      productId: number
+      sku: string
+      productName: string
+      lotCode: string
+      qty: number
+    }
+    const rows: Row[] = [
+      { id: 1, productId: 10, sku: 'SKU-A', productName: 'Serum A', lotCode: 'LOT-A1', qty: 5 },
+      { id: 2, productId: 20, sku: 'SKU-B', productName: 'Kem B', lotCode: 'LOT-B1', qty: 3 },
+      { id: 3, productId: 10, sku: 'SKU-A', productName: 'Serum A', lotCode: 'LOT-A2', qty: 8 },
+    ]
+    render(
+      <DataTable
+        columns={[
+          { key: 'stt', header: 'STT', render: (_r, idx) => idx + 1 },
+          {
+            key: 'product',
+            header: 'Sản phẩm & SKU',
+            mergeByGroup: true,
+            render: (r) => r.productName,
+            renderMerged: (r, count) => (
+              <div>
+                <span>{r.productName}</span>
+                <span>{r.sku}</span>
+                {count > 1 && <span>{count} lô</span>}
+              </div>
+            ),
+          },
+          { key: 'lot', header: 'Mã lô', render: (r) => r.lotCode },
+          { key: 'qty', header: 'SL', render: (r) => r.qty },
+        ]}
+        rows={rows}
+        rowKey={(r) => r.id}
+        groupBy={(r) => r.productId}
+      />
+    )
+
+    const mergedCell = screen.getByText('Serum A').closest('td')
+    expect(mergedCell?.getAttribute('rowspan')).toBe('2')
+    expect(screen.getByText('2 lô')).toBeInTheDocument()
+
+    const singleCell = screen.getByText('Kem B').closest('td')
+    expect(singleCell?.getAttribute('rowspan')).toBeNull()
+
+    expect(screen.getByText('LOT-A1')).toBeInTheDocument()
+    expect(screen.getByText('LOT-A2')).toBeInTheDocument()
+    expect(screen.getByText('LOT-B1')).toBeInTheDocument()
+  })
 })
 
 describe('Pagination', () => {

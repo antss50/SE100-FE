@@ -51,14 +51,41 @@ export function LotPicker({ initialIds = [], onChange, disabledReason, filter, q
 
   const columns: Column<StockBatchItem>[] = [
     {
+      key: 'product',
+      header: 'Sản phẩm & SKU',
+      mergeByGroup: true,
+      className: 'min-w-[180px] max-w-[260px]',
+      cellClassName: 'whitespace-normal',
+      render: (b) => (
+        <div>
+          <p className="line-clamp-2 font-medium leading-snug text-ink" title={b.productName}>{b.productName}</p>
+          <p className="mt-0.5 font-mono text-xs text-muted">{b.sku}</p>
+        </div>
+      ),
+      renderMerged: (b, count) => (
+        <div>
+          <p className="line-clamp-2 font-medium leading-snug text-ink" title={b.productName}>{b.productName}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-xs text-muted">{b.sku}</span>
+            {count > 1 && (
+              <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+                {count} lô
+              </span>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
       key: 'pick',
       header: 'Chọn',
+      className: 'w-12 text-center',
       render: (b) => {
         const reason = disabledReason?.(b) ?? null
         return (
           <input
             type="checkbox"
-            className="size-6 accent-accent"
+            className="size-5 cursor-pointer accent-accent align-middle"
             aria-label={`Chọn lô ${b.lotCode}`}
             checked={selectedIds.includes(b.id)}
             disabled={reason !== null}
@@ -69,16 +96,13 @@ export function LotPicker({ initialIds = [], onChange, disabledReason, filter, q
       },
     },
     {
-      key: 'product',
-      header: 'Sản phẩm / Mã lô',
+      key: 'lot',
+      header: 'Mã lô',
       render: (b) => {
         const reason = disabledReason?.(b) ?? null
         return (
           <div>
-            <p className="font-medium">{b.productName}</p>
-            <p className="font-mono text-xs text-muted">
-              {b.sku} · {b.lotCode}
-            </p>
+            <p className="font-mono text-xs font-semibold">{b.lotCode}</p>
             {reason && (
               <span className="mt-1 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                 {reason}
@@ -138,6 +162,7 @@ export function LotPicker({ initialIds = [], onChange, disabledReason, filter, q
         columns={columns}
         rows={items}
         rowKey={(b) => b.id}
+        groupBy={(b) => b.productId}
         loading={batches.isLoading}
         error={batches.error ? getErrorMessage(batches.error) : null}
         onRetry={() => void batches.refetch()}

@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Send } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
-import { Button, ConfirmDialog, NumberInput, PageHeader, Select, cn, toast } from '../../components/ui'
+import { Button, ConfirmDialog, NumberInput, PageHeader, Select, cn, groupRowsByKey, toast } from '../../components/ui'
 import { FieldShell } from '../../components/ui/Input'
 import { queryKeys } from '../../lib/query-keys'
 import { disposalsService } from '../../services/disposals.service'
@@ -186,48 +186,62 @@ export function DisposalCreatePage() {
         <section className="rounded-2xl border border-line bg-white">
           <h2 className="border-b border-line p-4 text-sm font-bold text-ink">Số lượng xuất ({selected.length} lô)</h2>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-sm">
+            <table className="w-full min-w-[760px] border-collapse text-left text-sm font-normal text-ink">
               <thead>
-                <tr className="bg-accent-soft/60 text-left text-xs font-semibold text-muted">
-                  <th className="px-4 py-2">Sản phẩm / Mã lô</th>
-                  <th className="px-4 py-2">HSD</th>
-                  <th className="px-4 py-2 text-right">Tồn kho</th>
-                  <th className="px-4 py-2 text-right">SL xuất</th>
-                  <th className="px-4 py-2">Ghi chú / điều kiện</th>
+                <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
+                  <th className="whitespace-nowrap px-4 py-3">Sản phẩm &amp; SKU</th>
+                  <th className="whitespace-nowrap px-4 py-3">Mã lô</th>
+                  <th className="whitespace-nowrap px-4 py-3">HSD</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Tồn kho</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">SL xuất</th>
+                  <th className="whitespace-nowrap px-4 py-3">Ghi chú / điều kiện</th>
                 </tr>
               </thead>
               <tbody>
-                {selected.map((b) => (
-                  <tr key={b.id} className="border-t border-line align-top">
-                    <td className="px-4 py-2">
-                      <p className="font-medium">{b.productName}</p>
-                      <p className="font-mono text-xs text-muted">
-                        {b.sku} · {b.lotCode}
-                      </p>
-                    </td>
-                    <td className="px-4 py-2">{formatDate(b.expDate)}</td>
-                    <td className="px-4 py-2 text-right">{formatNumber(b.onHandQty)}</td>
-                    <td className="w-28 px-4 py-2">
-                      <NumberInput
-                        type="number"
-                        min={1}
-                        max={b.onHandQty}
-                        aria-label={`Số lượng xuất lô ${b.lotCode}`}
-                        value={entries[b.id]?.quantity ?? ''}
-                        onChange={(e) => setEntries((cur) => ({ ...cur, [b.id]: { ...cur[b.id], quantity: e.target.value } }))}
-                        className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-right text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-                      />
-                    </td>
-                    <td className="px-4 py-2">
-                      <input
-                        aria-label={`Ghi chú lô ${b.lotCode}`}
-                        maxLength={255}
-                        value={entries[b.id]?.itemReason ?? ''}
-                        onChange={(e) => setEntries((cur) => ({ ...cur, [b.id]: { ...cur[b.id], itemReason: e.target.value } }))}
-                        className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-                      />
-                    </td>
-                  </tr>
+                {groupRowsByKey(selected, (b) => b.productId).map((group) => (
+                  <Fragment key={group[0].productId}>
+                    {group.map((b, pos) => (
+                      <tr key={b.id} className="border-t border-line align-top">
+                        {pos === 0 && (
+                          <td
+                            rowSpan={group.length > 1 ? group.length : undefined}
+                            className={cn('whitespace-nowrap px-4 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
+                          >
+                            <p className="font-medium text-ink">{b.productName}</p>
+                            <p className="font-mono text-xs text-muted">{b.sku}</p>
+                            {group.length > 1 && (
+                              <span className="mt-1 inline-block rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+                                {group.length} lô
+                              </span>
+                            )}
+                          </td>
+                        )}
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium">{b.lotCode}</td>
+                        <td className="whitespace-nowrap px-4 py-3">{formatDate(b.expDate)}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatNumber(b.onHandQty)}</td>
+                        <td className="w-28 whitespace-nowrap px-4 py-2.5">
+                          <NumberInput
+                            type="number"
+                            min={1}
+                            max={b.onHandQty}
+                            aria-label={`Số lượng xuất lô ${b.lotCode}`}
+                            value={entries[b.id]?.quantity ?? ''}
+                            onChange={(e) => setEntries((cur) => ({ ...cur, [b.id]: { ...cur[b.id], quantity: e.target.value } }))}
+                            className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-right text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+                          />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5">
+                          <input
+                            aria-label={`Ghi chú lô ${b.lotCode}`}
+                            maxLength={255}
+                            value={entries[b.id]?.itemReason ?? ''}
+                            onChange={(e) => setEntries((cur) => ({ ...cur, [b.id]: { ...cur[b.id], itemReason: e.target.value } }))}
+                            className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

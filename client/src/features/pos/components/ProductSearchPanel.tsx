@@ -137,24 +137,24 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
       </div>
 
       {/* Danh sách bảng sản phẩm */}
-      <div ref={tableContainerRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={tableContainerRef} className="min-h-0 flex-1 overflow-auto">
         {isLoading ? (
           <LoadingState />
         ) : error ? (
           <ErrorState message={getErrorMessage(error)} onRetry={() => void refetch()} />
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full border-collapse text-left text-sm font-normal text-ink">
             <caption className="sr-only">Sản phẩm bán được</caption>
-            <thead className="sticky top-0 z-10 bg-card text-left text-xs uppercase text-muted">
+            <thead className="sticky top-0 z-10 border-b border-line bg-accent-soft/60 text-left text-xs font-semibold text-muted">
               <tr>
-                <th className="px-4 py-2 font-semibold">Sản phẩm</th>
-                <th className="px-2 py-2 text-right font-semibold">
+                <th className="whitespace-nowrap px-4 py-3 font-semibold">Sản phẩm</th>
+                <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
                   <button
                     type="button"
                     disabled={disabled}
                     onClick={togglePriceSort}
                     title="Bấm để sắp xếp theo giá"
-                    className="inline-flex items-center gap-1 hover:text-ink transition cursor-pointer disabled:cursor-default"
+                    className="inline-flex cursor-pointer items-center gap-1 transition hover:text-ink disabled:cursor-default"
                   >
                     <span>Giá</span>
                     {priceSort === 'asc' ? (
@@ -166,10 +166,10 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                     )}
                   </button>
                 </th>
-                <th className="px-2 py-2 font-semibold">Lô FEFO</th>
-                <th className="px-2 py-2 text-right font-semibold">Tồn</th>
-                <th className="px-2 py-2 text-right font-semibold">Trưng bày</th>
-                <th className="px-2 py-2 font-semibold">HSD</th>
+                <th className="whitespace-nowrap px-3 py-3 font-semibold">Lô FEFO</th>
+                <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">Tồn</th>
+                <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">Trưng bày</th>
+                <th className="whitespace-nowrap px-3 py-3 font-semibold">HSD</th>
               </tr>
             </thead>
             <tbody>
@@ -182,7 +182,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                     tabIndex={0}
                     aria-selected={isSelected}
                     className={`cursor-pointer border-t transition-all ${isSelected
-                        ? 'bg-accent-soft/80 ring-2 ring-accent/40 font-medium shadow-2xs'
+                        ? 'bg-accent-soft/80 ring-2 ring-accent/40 shadow-2xs'
                         : 'border-line hover:bg-accent-soft/40'
                       }`}
                     onClick={() => {
@@ -193,7 +193,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                     }}
                     onFocus={() => setSelectedProductId(p.id)}
                   >
-                    <td className="px-4 py-2.5">
+                    <td className="whitespace-nowrap px-4 py-2.5">
                       <button
                         type="button"
                         disabled={disabled}
@@ -202,7 +202,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                           setSelectedProductId(p.id)
                           void onAdd(p)
                         }}
-                        className={`text-left font-semibold hover:text-accent disabled:opacity-50 ${isSelected ? 'text-accent font-bold' : 'text-ink'
+                        className={`text-left font-medium hover:text-accent disabled:opacity-50 ${isSelected ? 'text-accent' : 'text-ink'
                           }`}
                       >
                         {p.productName}
@@ -213,19 +213,19 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                         {p.categoryName && ` · ${p.categoryName}`}
                       </p>
                     </td>
-                    <td className="px-2 py-2.5 text-right font-semibold text-ink">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-ink">
                       {formatCurrency(p.retailPrice)}
                     </td>
-                    <td className="px-2 py-2.5 font-mono text-xs text-ink-soft">
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-ink-soft">
                       {p.firstLotCode ?? '—'}
                     </td>
-                    <td className="px-2 py-2.5 text-right font-medium">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
                       {formatNumber(p.sellableQty)}
                     </td>
-                    <td className={`px-2 py-2.5 text-right font-medium ${p.displayQty === 0 ? 'text-danger' : ''}`}>
+                    <td className={`whitespace-nowrap px-3 py-2.5 text-right tabular-nums ${p.displayQty === 0 ? 'text-danger' : ''}`}>
                       {formatNumber(p.displayQty)}
                     </td>
-                    <td className="px-2 py-2.5 text-xs">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-xs">
                       <div className="flex items-center gap-1.5">
                         <span>{formatDate(p.firstLotExpDate)}</span>
                         {p.nearExpiry && (

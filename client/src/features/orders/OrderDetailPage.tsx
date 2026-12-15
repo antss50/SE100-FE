@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Lock, Printer, Undo2 } from 'lucide-react'
+import { Fragment } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useCan } from '../../app/usePermission'
-import { Button, ErrorState, LoadingState, PageHeader, StatusBadge, toast } from '../../components/ui'
+import { Button, ErrorState, LoadingState, PageHeader, StatusBadge, cn, groupRowsByKey, toast } from '../../components/ui'
 import { queryKeys } from '../../lib/query-keys'
 import { ordersService } from '../../services/orders.service'
 import { settingsService } from '../../services/settings.service'
@@ -79,46 +80,67 @@ export function OrderDetailPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section className="overflow-x-auto rounded-2xl border border-line bg-white">
           <h2 className="border-b border-line p-4 text-base font-bold text-ink">Chi tiết sản phẩm và lô hàng</h2>
-          <table className="w-full text-sm">
+          <table className="w-full border-collapse text-left text-sm font-normal text-ink">
             <caption className="sr-only">Dòng hàng của đơn</caption>
-            <thead className="bg-card text-left text-xs uppercase text-muted">
-              <tr>
-                <th className="px-4 py-2">Sản phẩm</th>
-                <th className="px-2 py-2 text-right">SL</th>
-                <th className="px-2 py-2 text-right">Đơn giá</th>
-                <th className="px-2 py-2 text-right">Giảm</th>
-                <th className="px-2 py-2 text-right">Thành tiền</th>
-                <th className="px-4 py-2 text-right">Đã trả</th>
+            <thead>
+              <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
+                <th className="whitespace-nowrap px-4 py-3">Sản phẩm &amp; SKU</th>
+                <th className="whitespace-nowrap px-4 py-3">Lô &amp; HSD</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">SL</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Đơn giá</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Giảm</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Thành tiền</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">Đã trả</th>
               </tr>
             </thead>
             <tbody>
-              {order.lines.map((l) => (
-                <tr key={l.id} className="border-t border-line align-top">
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-ink">
-                      {l.productName} {l.lineType === 'GIFT' && <StatusBadge tone="success">Quà tặng</StatusBadge>}
-                    </p>
-                    <p className="text-xs text-muted">
-                      {l.sku} · Lô {l.lotCode} · HSD {formatDate(l.expDate)}
-                    </p>
-                    {l.stockLocation && <p className="text-xs text-muted">Lấy từ {l.stockLocation === 'DISPLAY' ? 'kệ trưng bày' : l.stockLocation === 'WAREHOUSE' ? 'kho' : 'kho / kệ'} · Trước bán: kho {l.warehouseBefore ?? '—'}, kệ {l.displayBefore ?? '—'}</p>}
-                  </td>
-                  <td className="px-2 py-3 text-right">{l.quantity}</td>
-                  <td className="px-2 py-3 text-right">{formatCurrency(l.unitPrice)}</td>
-                  <td className="px-2 py-3 text-right text-xs text-muted">
-                    {l.lineDiscount + l.tierDiscount + l.orderDiscount + l.pointsDiscount > 0
-                      ? `−${formatCurrency(l.lineDiscount + l.tierDiscount + l.orderDiscount + l.pointsDiscount)}`
-                      : '—'}
-                  </td>
-                  <td className="px-2 py-3 text-right font-semibold">{formatCurrency(l.lineTotal)}</td>
-                  <td className="px-4 py-3 text-right">
-                    {returnedQuantities[l.id] ?? 0}/{l.quantity}
-                  </td>
-                </tr>
+              {groupRowsByKey(order.lines, (l) => l.productId).map((group) => (
+                <Fragment key={group[0].productId}>
+                  {group.map((l, pos) => (
+                    <tr key={l.id} className="border-t border-line align-top">
+                      {pos === 0 && (
+                        <td
+                          rowSpan={group.length > 1 ? group.length : undefined}
+                          className={cn('whitespace-nowrap px-4 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
+                        >
+                          <p className="font-medium text-ink">{l.productName}</p>
+                          <p className="font-mono text-xs text-muted">{l.sku}</p>
+                          {group.length > 1 && (
+                            <span className="mt-1 inline-block rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+                              {group.length} lô
+                            </span>
+                          )}
+                        </td>
+                      )}
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <p className="font-mono text-xs font-medium text-ink">
+                          {l.lotCode} {l.lineType === 'GIFT' && <StatusBadge tone="success">Quà tặng</StatusBadge>}
+                        </p>
+                        <p className="text-xs text-muted">HSD {formatDate(l.expDate)}</p>
+                        {l.stockLocation && (
+                          <p className="text-xs text-muted">
+                            Lấy từ {l.stockLocation === 'DISPLAY' ? 'kệ trưng bày' : l.stockLocation === 'WAREHOUSE' ? 'kho' : 'kho / kệ'} · Trước bán: kho {l.warehouseBefore ?? '—'}, kệ {l.displayBefore ?? '—'}
+                          </p>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{l.quantity}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatCurrency(l.unitPrice)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right text-xs tabular-nums text-muted">
+                        {l.lineDiscount + l.tierDiscount + l.orderDiscount + l.pointsDiscount > 0
+                          ? `−${formatCurrency(l.lineDiscount + l.tierDiscount + l.orderDiscount + l.pointsDiscount)}`
+                          : '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">{formatCurrency(l.lineTotal)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                        {returnedQuantities[l.id] ?? 0}/{l.quantity}
+                      </td>
+                    </tr>
+                  ))}
+                </Fragment>
               ))}
               {order.lines.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-muted">
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted">
                     Đơn nháp chưa có dòng hàng chốt lô.
                   </td>
                 </tr>

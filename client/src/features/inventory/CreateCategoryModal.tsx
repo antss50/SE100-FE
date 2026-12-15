@@ -1,5 +1,6 @@
 import { Ban, CheckCircle2, Edit3, PlusSquare, X } from 'lucide-react'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ApiClientError } from '../../lib/api-client'
 import { productsService } from '../../services/products.service'
 import type { CategoryItem } from '../../types/api'
@@ -64,6 +65,46 @@ export function CreateCategoryModal({
       active = false
     }
   }, [isOpen, editingCategory?.categoryCode])
+
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const previousFocus = document.activeElement as HTMLElement | null
+    dialogRef.current?.focus()
+    const FOCUSABLE =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        e.stopPropagation()
+        onClose()
+        return
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return
+      const items = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE))
+      if (items.length === 0) {
+        e.preventDefault()
+        return
+      }
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', onKeyDown)
+      previousFocus?.focus?.()
+    }
+  }, [isOpen, isSubmitting, onClose])
 
   if (!isOpen) return null
 
@@ -164,9 +205,19 @@ export function CreateCategoryModal({
   const currentStatus = (detailData || editingCategory)?.status || 'ACTIVE'
   const currentCount = (detailData || editingCategory)?.productCount ?? 0
 
-  return (
-    <div className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden border border-[#ead8ce] shadow-2xl">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        className="w-full max-w-lg overflow-hidden rounded-3xl border border-[#ead8ce] bg-white shadow-2xl outline-none"
+      >
         {/* Top Modal Header */}
         <div className="bg-[#f9ebe2] px-6 py-4 flex items-center justify-between border-b border-[#edd9cd]">
           <div className="flex items-center gap-2.5">
@@ -175,7 +226,7 @@ export function CreateCategoryModal({
             ) : (
               <PlusSquare className="size-5 text-[#9a3b20]" />
             )}
-            <h3 className="text-base font-extrabold text-[#221712]">
+            <h3 className="text-base font-semibold text-ink">
               {editingCategory
                 ? `Chi tiết & Cập nhật Danh mục (${editingCategory.categoryCode})`
                 : 'Khởi tạo Danh mục mới'}
@@ -183,6 +234,7 @@ export function CreateCategoryModal({
           </div>
           <button
             type="button"
+            aria-label="Đóng"
             onClick={handleClose}
             className="rounded-lg p-1.5 text-[#5e473b] hover:bg-black/5 cursor-pointer"
           >
@@ -194,8 +246,8 @@ export function CreateCategoryModal({
         <form onSubmit={handleSubmit}>
           <div className="p-6 space-y-5">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#8c673a]">
-                1. THÔNG TIN ĐỊNH DANH & PHÂN LOẠI
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                1. Thông tin định danh &amp; phân loại
               </p>
               {editingCategory && (
                 <div className="flex items-center gap-2 text-[11px]">
@@ -216,7 +268,7 @@ export function CreateCategoryModal({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#221712]">
+              <label className="block text-xs font-medium text-ink-soft">
                 Tên danh mục *
               </label>
               <input
@@ -231,8 +283,8 @@ export function CreateCategoryModal({
 
             <div>
               <div className="flex gap-1">
-                <label className="block text-xs font-bold text-[#221712]">
-                Mã Danh mục nội bộ * 
+                <label className="block text-xs font-medium text-ink-soft">
+                Mã danh mục nội bộ * 
                 </label>
                 <span className="text-[11px] text-[#8a7062] text-right">
                   (Nhập mã mới hoặc chọn gợi ý chuẩn)
@@ -263,7 +315,7 @@ export function CreateCategoryModal({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#221712]">
+              <label className="block text-xs font-medium text-ink-soft">
                 Mô tả danh mục
               </label>
               <textarea
@@ -313,7 +365,7 @@ export function CreateCategoryModal({
             <button
               type="button"
               onClick={handleClose}
-              className="px-6 py-2.5 rounded-2xl bg-[#a3a3a3] hover:bg-[#8f8f8f] text-black font-bold text-sm transition cursor-pointer"
+              className="px-6 py-2.5 rounded-2xl bg-[#a3a3a3] hover:bg-[#8f8f8f] text-black font-semibold text-sm transition cursor-pointer"
             >
               Hủy bỏ
             </button>
@@ -321,7 +373,7 @@ export function CreateCategoryModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-6 py-2.5 rounded-2xl bg-[#d97757] hover:bg-[#c46344] text-white font-bold text-sm shadow-sm transition cursor-pointer disabled:opacity-60"
+              className="px-6 py-2.5 rounded-2xl bg-[#d97757] hover:bg-[#c46344] text-white font-semibold text-sm shadow-sm transition cursor-pointer disabled:opacity-60"
             >
               {isSubmitting
                 ? 'Đang lưu...'
@@ -332,6 +384,7 @@ export function CreateCategoryModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

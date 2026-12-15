@@ -261,11 +261,11 @@ export function TransferCreatePage() {
             <colgroup><col className="w-10" /><col className="w-[250px]" /><col className="w-[180px]" />
               <col className="w-[115px]" /><col className="w-[105px]" /><col className="w-[125px]" />
               <col className="w-[150px]" /><col className="w-12" /></colgroup>
-            <thead><tr className="bg-accent-soft/60 text-left text-xs font-semibold text-muted">
-              <th className="px-1 py-2">STT</th><th className="px-1 py-2">Sản phẩm &amp; SKU</th>
-              <th className="px-1 py-2">Mã lô</th><th className="px-1 py-2">HSD</th>
-              <th className="px-1 py-2">SL kho</th><th className="px-1 py-2">SL trưng bày</th>
-              <th className="px-1 py-2">SL điều chuyển</th><th className="px-1 py-2">Xóa</th>
+            <thead><tr className="border-b border-line bg-accent-soft/60 text-left text-xs font-semibold text-muted">
+              <th className="whitespace-nowrap px-2 py-2.5">STT</th><th className="whitespace-nowrap px-2 py-2.5">Sản phẩm &amp; SKU</th>
+              <th className="whitespace-nowrap px-2 py-2.5">Mã lô</th><th className="whitespace-nowrap px-2 py-2.5">HSD</th>
+              <th className="whitespace-nowrap px-2 py-2.5">SL kho</th><th className="whitespace-nowrap px-2 py-2.5">SL trưng bày</th>
+              <th className="whitespace-nowrap px-2 py-2.5">SL điều chuyển</th><th className="whitespace-nowrap px-2 py-2.5">Xóa</th>
             </tr></thead>
             <tbody>
               {groups.map((group) => <Fragment key={group.key}>{group.lines.map((line, pos) => {

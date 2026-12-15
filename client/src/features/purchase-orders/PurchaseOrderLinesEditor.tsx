@@ -74,16 +74,16 @@ export function PurchaseOrderLinesEditor({
           <col className="w-11" />
         </colgroup>
         <thead>
-          <tr className="bg-accent-soft/60 text-left text-xs font-semibold text-muted">
-            <th className="px-1 py-1.5">#</th>
-            <th className="px-1 py-1.5">Sản phẩm & SKU</th>
-            <th className="px-1 py-1.5">Mã lô nhập</th>
-            <th className="px-1 py-1.5">NSX</th>
-            <th className="px-1 py-1.5">HSD</th>
-            <th className="px-1 py-1.5 text-right">SL</th>
-            <th className="px-1 py-1.5 text-right">Giá nhập</th>
-            <th className="px-1 py-1.5 text-right">Thành tiền</th>
-            <th className="px-1 py-1.5">
+          <tr className="border-b border-line bg-accent-soft/60 text-left text-xs font-semibold text-muted">
+            <th className="whitespace-nowrap px-2 py-2.5">#</th>
+            <th className="whitespace-nowrap px-2 py-2.5">Sản phẩm &amp; SKU</th>
+            <th className="whitespace-nowrap px-2 py-2.5">Mã lô nhập</th>
+            <th className="whitespace-nowrap px-2 py-2.5">NSX</th>
+            <th className="whitespace-nowrap px-2 py-2.5">HSD</th>
+            <th className="whitespace-nowrap px-2 py-2.5 text-right">SL</th>
+            <th className="whitespace-nowrap px-2 py-2.5 text-right">Giá nhập</th>
+            <th className="whitespace-nowrap px-2 py-2.5 text-right">Thành tiền</th>
+            <th className="whitespace-nowrap px-2 py-2.5">
               <span className="sr-only">Xóa dòng</span>
             </th>
           </tr>

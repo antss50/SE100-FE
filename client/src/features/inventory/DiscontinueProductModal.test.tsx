@@ -111,63 +111,23 @@ describe('Nghiệp vụ xuất hủy khi ngừng kinh doanh sản phẩm còn t�
     expect(product.status).toBe('DISCONTINUED')
   })
 
-  it('Nhân viên kho (INVENTORY_STAFF) ngừng kinh doanh SP còn tồn -> lập phiếu WAITING_APPROVAL cách ly hàng; Quản lý từ chối hoàn cách ly, Quản lý duyệt tự động DISCONTINUED', async () => {
+  it('Nhân viên kho (INVENTORY_STAFF) không có quyền xuất hủy & ngừng kinh doanh sản phẩm (403 AUTH_FORBIDDEN)', async () => {
     await loginAs('inventory01')
-    const beforeProduct = await get<ProductItem>('/products/SKU-EL-ANR50')
-    expect(beforeProduct.currentStock).toBeGreaterThan(0)
-
-    // Lần 1: NV kho lập yêu cầu xuất hủy ngừng kinh doanh
-    const firstReq = await send<DeactivateProductResult>(
+    await expectFail(
       '/products/SKU-EL-ANR50/deactivate',
       patch({
         disposal: {
           reasonCode: 'RECALL',
           reason: 'Thu hồi theo thông báo hãng để ngừng kinh doanh',
         },
-      })
+      }),
+      403,
+      'AUTH_FORBIDDEN'
     )
-    expect(firstReq).toMatchObject({
-      sku: 'SKU-EL-ANR50',
-      status: 'ACTIVE',
-      disposalStatus: 'WAITING_APPROVAL',
-    })
+    await expectFail('/products/SKU-EL-ANR50/restore', patch({}), 403, 'AUTH_FORBIDDEN')
 
-    // Toàn bộ lô của SP bị cách ly (availableQty = 0) để POS không bán thêm được
-    const isolatedBatches = (await get<Page<BatchInfo>>('/stock/batches?pageSize=200')).items.filter(
-      (b) => b.productId === beforeProduct.id && b.onHandQty > 0
-    )
-    for (const b of isolatedBatches) {
-      expect(b.blockedQty).toBe(b.onHandQty)
-      expect(b.availableQty).toBe(0)
-    }
-
-    // Quản lý từ chối -> trả lại phần cách ly ban đầu, SP vẫn ACTIVE
-    await loginAs('manager01')
-    await send(`/disposals/${firstReq.disposalId}/reject`, post({ reason: 'Kiểm tra lại thông báo hãng' }))
-    const lot2311AfterReject = (await get<Page<BatchInfo>>('/stock/batches?pageSize=200')).items.find(
-      (b) => b.lotCode === 'LOT-EL-2311'
-    )
-    expect(lot2311AfterReject?.blockedQty).toBe(5) // Giữ nguyên 5 đơn vị cách ly gốc trước khi lập phiếu
-
-    // Lần 2: NV kho gửi lại, Quản lý duyệt -> tồn = 0 và SP tự động chuyển DISCONTINUED
-    await loginAs('inventory01')
-    const secondReq = await send<DeactivateProductResult>(
-      '/products/SKU-EL-ANR50/deactivate',
-      patch({
-        disposal: {
-          reasonCode: 'RECALL',
-          reason: 'Đã xác nhận thông báo thu hồi chính thức từ hãng',
-        },
-      })
-    )
-    expect(secondReq.disposalStatus).toBe('WAITING_APPROVAL')
-
-    await loginAs('manager01')
-    await send(`/disposals/${secondReq.disposalId}/approve`, post({}))
-
-    const afterApprove = await get<ProductItem>('/products/SKU-EL-ANR50')
-    expect(afterApprove.currentStock).toBe(0)
-    expect(afterApprove.status).toBe('DISCONTINUED')
+    const product = await get<ProductItem>('/products/SKU-EL-ANR50')
+    expect(product.status).toBe('ACTIVE')
   })
 })
 
@@ -243,18 +203,18 @@ describe('Giao diện DiscontinueProductModal & InventoryPage', () => {
     spy.mockRestore()
   })
 
-  it('trên InventoryPage: bấm Ngừng kinh doanh vào SP còn tồn sẽ mở Modal xuất hủy; SP tồn = 0 ngừng ngay', async () => {
+  it('trên InventoryPage: Quản lý bấm Ngừng kinh doanh vào SP còn tồn sẽ mở Modal xuất hủy; SP tồn = 0 ngừng ngay', async () => {
     useAuthStore.getState().setSession({
-      accessToken: 'token-inv',
-      refreshToken: 'refresh-inv',
+      accessToken: 'token-mgr',
+      refreshToken: 'refresh-mgr',
       user: {
-        id: 4,
-        employeeCode: 'NV0004',
-        username: 'inventory01',
-        fullName: 'Nhân viên Kho',
-        email: 'kho@lumina.vn',
-        roles: ['INVENTORY_STAFF'],
-        permissions: defaultPermissionsForRoles(['INVENTORY_STAFF']),
+        id: 2,
+        employeeCode: 'NV0002',
+        username: 'manager01',
+        fullName: 'Quản lý Cửa hàng',
+        email: 'mgr@lumina.vn',
+        roles: ['STORE_MANAGER'],
+        permissions: defaultPermissionsForRoles(['STORE_MANAGER']),
       },
     })
 
@@ -303,14 +263,59 @@ describe('Giao diện DiscontinueProductModal & InventoryPage', () => {
     })
     expect(screen.queryByRole('dialog')).toBeNull()
 
-    // SP 1 (tồn = 105): mở modal xuất hủy với nhãn dành cho Nhân viên Kho
+    // SP 1 (tồn = 105): mở modal xuất hủy với nhãn dành cho Quản lý
     fireEvent.click(stopButtons[0])
     expect(await screen.findByRole('dialog')).toBeDefined()
-    expect(screen.getByRole('button', { name: /Lập phiếu xuất hủy & Chờ duyệt/i })).toBeDefined()
+    expect(screen.getByRole('button', { name: /Xuất hủy & Ngừng kinh doanh/i })).toBeDefined()
 
     getProductsSpy.mockRestore()
     getCatsSpy.mockRestore()
     getBrandsSpy.mockRestore()
     deactivateSpy.mockRestore()
+  })
+
+  it('trên InventoryPage: Nhân viên kho (INVENTORY_STAFF) chỉ được chỉnh sửa thông tin SP, không có nút Ngừng kinh doanh', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'token-inv',
+      refreshToken: 'refresh-inv',
+      user: {
+        id: 4,
+        employeeCode: 'NV0004',
+        username: 'inventory01',
+        fullName: 'Nhân viên Kho',
+        email: 'kho@lumina.vn',
+        roles: ['INVENTORY_STAFF'],
+        permissions: defaultPermissionsForRoles(['INVENTORY_STAFF']),
+      },
+    })
+
+    const getProductsSpy = vi.spyOn(productsService, 'getProducts').mockResolvedValue({
+      success: true,
+      data: {
+        items: [sampleProduct],
+        page: 1,
+        pageSize: 20,
+        totalItems: 1,
+      },
+    })
+    const getCatsSpy = vi.spyOn(productsService, 'getCategories').mockResolvedValue({
+      success: true,
+      data: { items: [], page: 1, pageSize: 100, totalItems: 0 },
+    })
+    const getBrandsSpy = vi.spyOn(productsService, 'getBrands').mockResolvedValue({
+      success: true,
+      data: { items: [], page: 1, pageSize: 100, totalItems: 0 },
+    })
+
+    wrap(<InventoryPage />)
+
+    await screen.findByText('Tinh Chất Phục Hồi ANR 50ml')
+    expect(screen.getByTitle('Xem chi tiết & Cập nhật')).toBeDefined()
+    expect(screen.queryByTitle('Ngừng kinh doanh sản phẩm')).toBeNull()
+    expect(screen.queryByTitle('Khôi phục sản phẩm')).toBeNull()
+
+    getProductsSpy.mockRestore()
+    getCatsSpy.mockRestore()
+    getBrandsSpy.mockRestore()
   })
 })

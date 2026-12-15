@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
-import { useState } from 'react'
-import { Button, ConfirmDialog, NumberInput, toast } from '../../components/ui'
+import { Fragment, useState } from 'react'
+import { Button, ConfirmDialog, NumberInput, cn, groupRowsByKey, toast } from '../../components/ui'
 import { queryKeys } from '../../lib/query-keys'
 import { inventoryChecksService } from '../../services/inventory-checks.service'
 import { stockService } from '../../services/stock.service'
@@ -98,60 +98,79 @@ export function CheckCountingForm({ check }: { check: InventoryCheckDetail }) {
         </div>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] border-collapse text-sm">
+        <table className="w-full min-w-[820px] border-collapse text-left text-sm font-normal text-ink">
           <thead>
-            <tr className="bg-accent-soft/60 text-left text-xs font-semibold text-muted">
-              <th className="px-4 py-2">STT</th>
-              <th className="px-4 py-2">Mã sản phẩm</th>
-              <th className="px-4 py-2">Tên sản phẩm</th>
-              {check.checkType === 'WAREHOUSE' && <th className="px-4 py-2">Mã lô</th>}
-              {check.checkType === 'WAREHOUSE' && <th className="px-4 py-2">Hạn sử dụng</th>}
-              <th className="px-4 py-2 text-right">{check.checkType === 'DISPLAY' ? 'SL trưng bày theo hệ thống' : 'SL trong kho theo hệ thống'}</th>
-              <th className="px-4 py-2 text-right">SL thực tế</th>
-              <th className="px-4 py-2 text-right">Chênh lệch</th>
-              <th className="px-4 py-2">Ghi chú</th>
+            <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
+              <th className="whitespace-nowrap px-4 py-3">STT</th>
+              <th className="whitespace-nowrap px-4 py-3">Sản phẩm &amp; SKU</th>
+              {check.checkType === 'WAREHOUSE' && <th className="whitespace-nowrap px-4 py-3">Mã lô</th>}
+              {check.checkType === 'WAREHOUSE' && <th className="whitespace-nowrap px-4 py-3">Hạn sử dụng</th>}
+              <th className="whitespace-nowrap px-4 py-3 text-right">{check.checkType === 'DISPLAY' ? 'SL trưng bày theo hệ thống' : 'SL trong kho theo hệ thống'}</th>
+              <th className="whitespace-nowrap px-4 py-3 text-right">SL thực tế</th>
+              <th className="whitespace-nowrap px-4 py-3 text-right">Chênh lệch</th>
+              <th className="whitespace-nowrap px-4 py-3">Ghi chú</th>
             </tr>
           </thead>
           <tbody>
-            {check.lines.map((l, index) => {
-              const counted = parseCount(entries[l.id].counted)
-              const diff = counted === null ? null : counted - l.snapshotQty
-              return (
-                <tr key={l.id} className="border-t border-line align-top">
-                  <td className="px-4 py-2 text-muted">{index + 1}</td>
-                  <td className="px-4 py-2 font-mono text-xs">{l.sku}</td>
-                  <td className="px-4 py-2 font-medium">{l.productName}</td>
-                  {check.checkType === 'WAREHOUSE' && <td className="px-4 py-2 font-mono text-xs">{l.lotCode}</td>}
-                  {check.checkType === 'WAREHOUSE' && <td className="px-4 py-2">{formatDate(l.expDate)}</td>}
-                  <td className="px-4 py-2 text-right">{formatNumber(l.snapshotQty)}</td>
-                  <td className="w-32 px-4 py-2">
-                    <NumberInput
-                      type="number"
-                      min={0}
-                      inputMode="numeric"
-                      placeholder="Chưa nhập"
-                      aria-label={`Số đếm thực tế ${check.checkType === 'DISPLAY' ? `sản phẩm ${l.sku}` : `lô ${l.lotCode}`}`}
-                      value={entries[l.id].counted}
-                      onChange={(e) => set(l.id, { counted: e.target.value })}
-                      className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-right text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-                    />
-                  </td>
-                  <td className="px-4 py-2 text-right font-semibold">
-                    {diff === null ? <span className="text-muted">—</span> : <span className={diff < 0 ? 'text-danger' : diff > 0 ? 'text-success' : ''}>{diff > 0 ? `+${diff}` : diff}</span>}
-                  </td>
-                  <td className="px-4 py-2">
-                    <input
-                      value={entries[l.id].note}
-                      maxLength={255}
-                      aria-label={`Ghi chú ${check.checkType === 'DISPLAY' ? `sản phẩm ${l.sku}` : `lô ${l.lotCode}`}`}
-                      placeholder="Ghi chú (tùy chọn)"
-                      onChange={(e) => set(l.id, { note: e.target.value })}
-                      className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-                    />
-                  </td>
-                </tr>
-              )
-            })}
+            {(() => {
+              let rowIndex = 0
+              return groupRowsByKey(check.lines, (l) => l.productId).map((group) => (
+                <Fragment key={group[0].productId}>
+                  {group.map((l, pos) => {
+                    const index = rowIndex++
+                    const counted = parseCount(entries[l.id].counted)
+                    const diff = counted === null ? null : counted - l.snapshotQty
+                    return (
+                      <tr key={l.id} className="border-t border-line align-top">
+                        <td className="whitespace-nowrap px-4 py-3 text-muted tabular-nums">{index + 1}</td>
+                        {pos === 0 && (
+                          <td
+                            rowSpan={group.length > 1 ? group.length : undefined}
+                            className={cn('whitespace-nowrap px-4 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
+                          >
+                            <p className="font-medium text-ink">{l.productName}</p>
+                            <p className="font-mono text-xs text-muted">{l.sku}</p>
+                            {group.length > 1 && (
+                              <span className="mt-1 inline-block rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+                                {group.length} lô
+                              </span>
+                            )}
+                          </td>
+                        )}
+                        {check.checkType === 'WAREHOUSE' && <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium">{l.lotCode}</td>}
+                        {check.checkType === 'WAREHOUSE' && <td className="whitespace-nowrap px-4 py-3">{formatDate(l.expDate)}</td>}
+                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatNumber(l.snapshotQty)}</td>
+                        <td className="w-32 whitespace-nowrap px-4 py-2.5">
+                          <NumberInput
+                            type="number"
+                            min={0}
+                            inputMode="numeric"
+                            placeholder="Chưa nhập"
+                            aria-label={`Số đếm thực tế ${check.checkType === 'DISPLAY' ? `sản phẩm ${l.sku}` : `lô ${l.lotCode}`}`}
+                            value={entries[l.id].counted}
+                            onChange={(e) => set(l.id, { counted: e.target.value })}
+                            className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-right text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+                          />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">
+                          {diff === null ? <span className="text-muted">—</span> : <span className={diff < 0 ? 'text-danger' : diff > 0 ? 'text-success' : ''}>{diff > 0 ? `+${diff}` : diff}</span>}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2.5">
+                          <input
+                            value={entries[l.id].note}
+                            maxLength={255}
+                            aria-label={`Ghi chú ${check.checkType === 'DISPLAY' ? `sản phẩm ${l.sku}` : `lô ${l.lotCode}`}`}
+                            placeholder="Ghi chú (tùy chọn)"
+                            onChange={(e) => set(l.id, { note: e.target.value })}
+                            className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+                          />
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </Fragment>
+              ))
+            })()}
           </tbody>
         </table>
       </div>

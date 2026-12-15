@@ -109,4 +109,22 @@ describe('ReturnLinesTable', () => {
       condition: 'DAMAGED_OR_OPENED',
     })
   })
+
+  it('gộp cột Sản phẩm & SKU khi sản phẩm có từ 2 lô trở lên nhưng giữ riêng các cột còn lại', () => {
+    const multiLotLines: ReturnableLine[] = [
+      mockLines[0],
+      { ...mockLines[0], id: 3, batchId: 3, lotCode: 'LOT-BIO-2502', quantity: 2, returnableQuantity: 2 },
+      mockLines[1],
+    ]
+    render(<ReturnLinesTable lines={multiLotLines} selection={{}} onChange={vi.fn()} />)
+
+    const mergedCell = screen.getByText('Nước Tẩy Trang Bioderma Pink 500ml').closest('td')
+    expect(mergedCell?.getAttribute('rowspan')).toBe('2')
+    expect(screen.getByText('2 lô')).toBeInTheDocument()
+    expect(screen.getByText('LOT-BIO-2482')).toBeInTheDocument()
+    expect(screen.getByText('LOT-BIO-2502')).toBeInTheDocument()
+
+    const singleCell = screen.getByText('Sữa Chống Nắng Anessa Perfect UV 60ml').closest('td')
+    expect(singleCell?.getAttribute('rowspan')).toBeNull()
+  })
 })

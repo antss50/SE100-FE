@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Lock, Printer } from 'lucide-react'
+import { Fragment } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Button, ErrorState, LoadingState, PageHeader, StatusBadge, toast } from '../../components/ui'
+import { Button, ErrorState, LoadingState, PageHeader, StatusBadge, cn, groupRowsByKey, toast } from '../../components/ui'
 import { queryKeys } from '../../lib/query-keys'
 import { returnsService } from '../../services/returns.service'
 import { RETURN_REASON_LABELS } from '../../types/pos'
@@ -67,29 +68,45 @@ export function ReturnDetailPage() {
       )}
       {r.returnNote && <p className="rounded-2xl border border-line bg-white p-4 text-sm">Ghi chú: {r.returnNote}</p>}
       <section className="overflow-x-auto rounded-2xl border border-line bg-white">
-        <table className="w-full text-sm">
+        <table className="w-full border-collapse text-left text-sm font-normal text-ink">
           <caption className="sr-only">Dòng hàng của phiếu trả</caption>
-          <thead className="bg-card text-left text-xs uppercase text-muted">
-            <tr>
-              <th className="px-4 py-2">Sản phẩm</th>
-              <th className="px-2 py-2">Loại dòng</th>
-              <th className="px-2 py-2 text-right">SL</th>
-              <th className="px-2 py-2">Tình trạng</th>
-              <th className="px-4 py-2 text-right">Tiền</th>
+          <thead>
+            <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
+              <th className="whitespace-nowrap px-4 py-3">Sản phẩm &amp; SKU</th>
+              <th className="whitespace-nowrap px-4 py-3">Mã lô</th>
+              <th className="whitespace-nowrap px-4 py-3">Loại dòng</th>
+              <th className="whitespace-nowrap px-4 py-3 text-right">SL</th>
+              <th className="whitespace-nowrap px-4 py-3">Tình trạng</th>
+              <th className="whitespace-nowrap px-4 py-3 text-right">Tiền</th>
             </tr>
           </thead>
           <tbody>
-            {r.lines.map((l) => (
-              <tr key={l.id} className="border-t border-line">
-                <td className="px-4 py-2.5">
-                  <p className="font-semibold">{l.productName}</p>
-                  <p className="text-xs text-muted">Lô {l.lotCode}</p>
-                </td>
-                <td className="px-2 py-2.5">{l.lineKind === 'RETURN' ? 'Nhận hàng về' : 'Trừ giá trị quà'}</td>
-                <td className="px-2 py-2.5 text-right">{l.quantity}</td>
-                <td className="px-2 py-2.5">{l.lineKind === 'RETURN' ? (l.itemCondition === 'INTACT' ? 'Còn nguyên seal' : 'Đã mở / hư hỏng') : '—'}</td>
-                <td className={`px-4 py-2.5 text-right font-semibold ${l.refundAmount < 0 ? 'text-danger' : ''}`}>{formatCurrency(l.refundAmount)}</td>
-              </tr>
+            {groupRowsByKey(r.lines, (l) => l.productId).map((group) => (
+              <Fragment key={group[0].productId}>
+                {group.map((l, pos) => (
+                  <tr key={l.id} className="border-t border-line align-top">
+                    {pos === 0 && (
+                      <td
+                        rowSpan={group.length > 1 ? group.length : undefined}
+                        className={cn('whitespace-nowrap px-4 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
+                      >
+                        <p className="font-medium text-ink">{l.productName}</p>
+                        <p className="font-mono text-xs text-muted">{l.sku}</p>
+                        {group.length > 1 && (
+                          <span className="mt-1 inline-block rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+                            {group.length} lô
+                          </span>
+                        )}
+                      </td>
+                    )}
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium">{l.lotCode}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{l.lineKind === 'RETURN' ? 'Nhận hàng về' : 'Trừ giá trị quà'}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{l.quantity}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{l.lineKind === 'RETURN' ? (l.itemCondition === 'INTACT' ? 'Còn nguyên seal' : 'Đã mở / hư hỏng') : '—'}</td>
+                    <td className={`whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums ${l.refundAmount < 0 ? 'text-danger' : ''}`}>{formatCurrency(l.refundAmount)}</td>
+                  </tr>
+                ))}
+              </Fragment>
             ))}
           </tbody>
         </table>

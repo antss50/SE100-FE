@@ -25,8 +25,28 @@ const productColumns: Column<StockReportProductRow>[] = [
 ]
 
 const lotColumns: Column<StockReportLotRow>[] = [
-  { key: 'sku', header: 'SKU', render: (l) => <span className="font-mono text-xs">{l.sku}</span> },
-  { key: 'name', header: 'Sản phẩm', render: (l) => l.productName },
+  {
+    key: 'product',
+    header: 'Sản phẩm & SKU',
+    mergeByGroup: true,
+    render: (l) => (
+      <div>
+        <p className="font-medium">{l.productName}</p>
+        <p className="font-mono text-xs text-muted">{l.sku}</p>
+      </div>
+    ),
+    renderMerged: (l, count) => (
+      <div>
+        <p className="font-medium">{l.productName}</p>
+        <p className="font-mono text-xs text-muted">{l.sku}</p>
+        {count > 1 && (
+          <span className="mt-1 inline-block rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+            {count} lô
+          </span>
+        )}
+      </div>
+    ),
+  },
   { key: 'lot', header: 'Lô', render: (l) => <span className="font-mono text-xs">{l.lotCode}</span> },
   { key: 'exp', header: 'Hạn dùng', render: (l) => formatDate(l.expDate) },
   {
@@ -84,12 +104,12 @@ export function StockTab({ controller }: { controller: ReportRangeController }) 
             <DataTable columns={productColumns} rows={report.products} rowKey={(p) => p.productId} caption="Tồn kho theo sản phẩm" emptyTitle="Kho đang trống" />
           </Panel>
           <Panel title="Lô cận hạn">
-            <DataTable columns={lotColumns} rows={report.nearExpiryLots} rowKey={(l) => l.batchId} caption="Lô cận hạn" emptyTitle="Không có lô cận hạn" />
+            <DataTable columns={lotColumns} rows={report.nearExpiryLots} rowKey={(l) => l.batchId} groupBy={(l) => l.sku} caption="Lô cận hạn" emptyTitle="Không có lô cận hạn" />
           </Panel>
           <Panel title="Lô đã hết hạn còn tồn">
-            <DataTable columns={lotColumns} rows={report.expiredLots} rowKey={(l) => l.batchId} caption="Lô hết hạn" emptyTitle="Không có lô hết hạn còn tồn" />
+            <DataTable columns={lotColumns} rows={report.expiredLots} rowKey={(l) => l.batchId} groupBy={(l) => l.sku} caption="Lô hết hạn" emptyTitle="Không có lô hết hạn còn tồn" />
           </Panel>
-          <Panel title="Hàng xuất hủy / tester / trả NCC đã duyệt trong kỳ" right={<span className="text-sm font-semibold text-danger">Tổn thất do hủy: {formatCurrency(report.summary.disposalLoss)}</span>}>
+          <Panel title="Hàng xuất hủy / tester / trả Nhà cung cấp đã duyệt trong kỳ" right={<span className="text-sm font-semibold text-danger">Tổn thất do hủy: {formatCurrency(report.summary.disposalLoss)}</span>}>
             <DataTable
               columns={[
                 { key: 'type', header: 'Loại', render: (d) => DISPOSAL_LABELS[d.issueType] },

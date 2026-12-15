@@ -249,6 +249,13 @@ const productRoutes: MockRoute[] = [
     path: '/products/:sku/deactivate',
     permission: 'PRODUCT_MANAGE',
     handler: ({ db, params, body, permissions, user, now }) => {
+      if (!hasPermission(permissions, 'STOCK_DISPOSAL_APPROVE')) {
+        throw new MockHttpError(
+          403,
+          'AUTH_FORBIDDEN',
+          'Nhân viên kho không có quyền xuất hủy & ngừng kinh doanh sản phẩm'
+        )
+      }
       const target = findProduct(db, params.sku)
       if ((target.currentStock ?? 0) > 0) {
         const rawDisposal =
@@ -259,20 +266,11 @@ const productRoutes: MockRoute[] = [
           throw new MockHttpError(409, 'PROD_HAS_STOCK', 'Sản phẩm còn tồn kho, không thể ngừng kinh doanh')
         }
         const disposalInput = parseBody(destroyForDeactivateSchema, rawDisposal)
-        const canApprove = hasPermission(permissions, 'STOCK_DISPOSAL_APPROVE')
-        const canCreate = hasPermission(permissions, 'STOCK_DISPOSAL_CREATE')
-        if (!canApprove && !canCreate) {
-          throw new MockHttpError(
-            403,
-            'AUTH_FORBIDDEN',
-            'Bạn không có quyền lập hoặc duyệt phiếu xuất hủy để xử lý tồn kho'
-          )
-        }
         const disposalResult = disposeProductStockForDeactivate(db, {
           product: target,
           reasonCode: disposalInput.reasonCode,
           reason: disposalInput.reason,
-          canApprove,
+          canApprove: true,
           user,
           now,
         })
@@ -298,7 +296,14 @@ const productRoutes: MockRoute[] = [
     method: 'PATCH',
     path: '/products/:sku/restore',
     permission: 'PRODUCT_MANAGE',
-    handler: ({ db, params }) => {
+    handler: ({ db, params, permissions }) => {
+      if (!hasPermission(permissions, 'STOCK_DISPOSAL_APPROVE')) {
+        throw new MockHttpError(
+          403,
+          'AUTH_FORBIDDEN',
+          'Nhân viên kho không có quyền khôi phục trạng thái kinh doanh sản phẩm'
+        )
+      }
       const target = findProduct(db, params.sku)
       target.status = 'ACTIVE'
       db.touch('products')

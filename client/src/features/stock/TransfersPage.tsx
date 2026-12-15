@@ -65,14 +65,34 @@ export function TransferDetailPage() {
   const transfer = detail.data.data
   const lines = transfer.lines ?? []
   const columns: Column<StockTransferLine>[] = [
-    { key: 'index', header: 'STT', className: 'px-2', render: (line) => lines.indexOf(line) + 1 },
-    { key: 'sku', header: 'Mã sản phẩm', className: 'px-2 whitespace-nowrap', render: (line) => <span className="font-mono text-xs">{line.sku}</span> },
-    { key: 'name', header: 'Tên sản phẩm', className: 'min-w-48 px-2', render: (line) => line.productName },
-    { key: 'lot', header: 'Mã lô', className: 'px-2 whitespace-nowrap', render: (line) => <span className="font-mono text-xs">{line.lotCode}</span> },
-    { key: 'exp', header: 'Hạn sử dụng', className: 'px-2 whitespace-nowrap', render: (line) => formatDate(line.expDate) },
-    { key: 'quantity', header: 'SL điều chuyển', className: 'px-2', align: 'right', render: (line) => formatNumber(line.quantity) },
-    { key: 'warehouse', header: 'Kho trước → sau', className: 'px-2 whitespace-nowrap', align: 'right', render: (line) => `${formatNumber(line.warehouseBefore)} → ${formatNumber(line.warehouseAfter)}` },
-    { key: 'display', header: 'Kệ trước → sau', className: 'px-2 whitespace-nowrap', align: 'right', render: (line) => `${formatNumber(line.displayBefore)} → ${formatNumber(line.displayAfter)}` },
+    { key: 'index', header: 'STT', render: (_line, index) => index + 1 },
+    {
+      key: 'product',
+      header: 'Sản phẩm & SKU',
+      mergeByGroup: true,
+      render: (line) => (
+        <div>
+          <p className="font-medium">{line.productName}</p>
+          <p className="font-mono text-xs text-muted">{line.sku}</p>
+        </div>
+      ),
+      renderMerged: (line, count) => (
+        <div>
+          <p className="font-medium">{line.productName}</p>
+          <p className="font-mono text-xs text-muted">{line.sku}</p>
+          {count > 1 && (
+            <span className="mt-1 inline-block rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+              {count} lô
+            </span>
+          )}
+        </div>
+      ),
+    },
+    { key: 'lot', header: 'Mã lô', render: (line) => <span className="font-mono text-xs font-medium">{line.lotCode}</span> },
+    { key: 'exp', header: 'Hạn sử dụng', render: (line) => formatDate(line.expDate) },
+    { key: 'quantity', header: 'SL điều chuyển', align: 'right', render: (line) => formatNumber(line.quantity) },
+    { key: 'warehouse', header: 'Kho trước → sau', align: 'right', render: (line) => `${formatNumber(line.warehouseBefore)} → ${formatNumber(line.warehouseAfter)}` },
+    { key: 'display', header: 'Kệ trước → sau', align: 'right', render: (line) => `${formatNumber(line.displayBefore)} → ${formatNumber(line.displayAfter)}` },
   ]
   const print = () => {
     const success = printDocument({
@@ -100,7 +120,7 @@ export function TransferDetailPage() {
     </section>
     <section className="overflow-hidden rounded-2xl border border-line bg-white">
       <h2 className="border-b border-line p-4 text-sm font-bold text-ink">Danh sách hàng và lô điều chuyển</h2>
-      <DataTable caption="Chi tiết phiếu điều chuyển" columns={columns} rows={lines} rowKey={(line) => line.batchId} />
+      <DataTable caption="Chi tiết phiếu điều chuyển" columns={columns} rows={lines} rowKey={(line) => line.batchId} groupBy={(line) => line.productId} />
     </section>
     <p className="rounded-xl border border-info/30 bg-info-soft p-3 text-sm text-info">Tổng tồn từng lô không đổi sau điều chuyển.</p>
   </div>

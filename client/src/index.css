@@ -43,3 +43,30 @@ body {
 #root {
   min-height: 100vh;
 }
+
+@layer base {
+  table {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 400;
+    color: var(--color-ink);
+    border-collapse: collapse;
+  }
+
+  table thead th {
+    white-space: nowrap;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+
+  table tbody td {
+    white-space: nowrap;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 400;
+    color: var(--color-ink);
+  }
+}

@@ -98,7 +98,7 @@ function ProductThumbnail({ product }: { product: ProductItem }) {
 export function InventoryPage() {
   const navigate = useNavigate()
   const canImport = useCan('STOCK_IMPORT_CREATE')
-  const canManageProduct = useCan('PRODUCT_MANAGE')
+  const canDiscontinueProduct = useCan('PRODUCT_MANAGE') && useCan('STOCK_DISPOSAL_APPROVE')
   const [products, setProducts] = useState<ProductItem[]>([])
   const [totalItems, setTotalItems] = useState(0)
   const [categories, setCategories] = useState<CategoryItem[]>([])
@@ -220,6 +220,7 @@ export function InventoryPage() {
 
   // UC-PROD-07 & UC-PROD-08: Ngừng kinh doanh / Khôi phục sản phẩm
   const handleToggleProductStatus = async (product: ProductItem) => {
+    if (!canDiscontinueProduct) return
     try {
       if (product.status === 'ACTIVE') {
         if ((product.currentStock ?? 0) > 0) {
@@ -557,22 +558,20 @@ export function InventoryPage() {
       {/* Main Product Table */}
       <div className="rounded-3xl bg-white border border-[#ead9ce] shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full border-collapse text-left text-sm font-normal text-ink">
             <thead>
-              <tr className="bg-[#f9efe7] border-b border-[#eeddd2] text-[10px] font-extrabold uppercase tracking-wider text-[#7e6457]">
-                <th className="py-4 px-6">SẢN PHẨM & QUY CHUẨN</th>
-                <th className="py-4 px-4">MÃ SKU & BARCODE EAN</th>
-                <th className="py-4 px-4">THƯƠNG HIỆU / NHÓM</th>
-                <th className="py-4 px-4">QUY CÁCH</th>
-                <th className="py-4 px-4">TỔNG TỒN</th>
-                <th className="py-4 px-4">SL TRƯNG BÀY</th>
-                <th className="py-4 px-6 text-right">
-                  GIÁ NIÊM YẾT
-                </th>
-                <th className="py-4 px-4">THAO TÁC</th>
+              <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
+                <th className="whitespace-nowrap px-3 py-2.5">Sản phẩm &amp; quy chuẩn</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Mã SKU &amp; Barcode</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Thương hiệu / Nhóm</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Quy cách</th>
+                <th className="whitespace-nowrap px-2.5 py-2.5 text-right">Tổng tồn</th>
+                <th className="whitespace-nowrap px-2.5 py-2.5 text-right">SL trưng bày</th>
+                <th className="whitespace-nowrap px-3 py-2.5 text-right">Giá niêm yết</th>
+                <th className="whitespace-nowrap px-3 py-2.5 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f3e7df] text-xs">
+            <tbody className="divide-y divide-line text-sm">
               {products.map((prod) => {
                 const vatPct = Math.round((prod.taxRate || 0.1) * 100)
                 const isLowStock =
@@ -583,32 +582,32 @@ export function InventoryPage() {
                     key={prod.sku}
                     onClick={() => handleOpenEditProduct(prod)}
                     title="Bấm để xem chi tiết hoặc chỉnh sửa sản phẩm"
-                    className={`hover:bg-[#fdf9f6] transition cursor-pointer group ${prod.status === 'DISCONTINUED' ? 'opacity-70 bg-zinc-50/40' : ''
+                    className={`group cursor-pointer transition-colors hover:bg-accent-soft/30 ${prod.status === 'DISCONTINUED' ? 'bg-neutral-soft/40 opacity-70' : ''
                       }`}
                   >
                     {/* Column 1: Product Thumbnail + Name + Description */}
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3.5">
+                    <td className="max-w-[260px] whitespace-normal px-3 py-2.5">
+                      <div className="flex items-center gap-2.5">
                         <ProductThumbnail product={prod} />
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-extrabold text-sm text-[#221712] group-hover:text-[#9a3b20] transition">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="line-clamp-2 font-medium leading-snug text-ink" title={prod.productName}>
                               {prod.productName}
                             </p>
                             {prod.status === 'DISCONTINUED' ? (
-                              <span className="px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-700 text-[10px] font-bold">
+                              <span className="rounded-full bg-neutral-soft px-2 py-0.5 text-[11px] font-medium text-neutral">
                                 Ngừng KD
                               </span>
                             ) : (
                               isLowStock && (
-                                <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-bold">
+                                <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-medium text-danger">
                                   Sắp hết ({prod.currentStock}/
                                   {prod.minStockAlert})
                                 </span>
                               )
                             )}
                           </div>
-                          <p className="text-[11px] text-[#7c6356] mt-0.5">
+                          <p className="mt-0.5 truncate text-xs text-muted" title={prod.description || 'Sản phẩm phân phối chính hãng Lumina POS'}>
                             {prod.description ||
                               'Sản phẩm phân phối chính hãng Lumina POS'}
                           </p>
@@ -617,40 +616,40 @@ export function InventoryPage() {
                     </td>
 
                     {/* Column 2: SKU & Barcode EAN */}
-                    <td className="py-4 px-4 font-mono">
-                      <p className="font-bold text-xs text-[#a13d22]">
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono">
+                      <p className="text-xs font-medium text-ink">
                         {prod.sku}
                       </p>
-                      <p className="text-[11px] text-[#5e473b] mt-1 flex items-center gap-1">
-                        <Barcode className="size-3.5 text-[#7c6356]" />
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+                        <Barcode className="size-3.5 text-muted" />
                         <span>{prod.barcode || '8935001234567'}</span>
                       </p>
                     </td>
 
                     {/* Column 3: Brand / Category */}
-                    <td className="py-4 px-4">
-                      <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#f6ebe4] text-[#3a281f] text-[11px] font-bold">
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <span className="inline-block rounded-lg bg-neutral-soft px-2 py-0.5 text-xs font-medium text-ink-soft">
                         {prod.brandName || prod.brandCode}
                       </span>
-                      <p className="text-[11px] text-[#7c6356] mt-1">
+                      <p className="mt-0.5 text-xs text-muted">
                         {prod.categoryName || prod.categoryCode}
                       </p>
                     </td>
 
                     {/* Column 4: Packaging Spec */}
-                    <td className="py-4 px-4">
-                      <p className="font-bold text-[#221712]">
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <p className="text-sm text-ink">
                         {prod.unit} {prod.volume}
                       </p>
-                      <p className="text-[11px] text-[#7c6356] mt-0.5">
+                      <p className="mt-0.5 text-xs text-muted">
                         {prod.packagingDetail || 'Tiêu chuẩn hãng'}
                       </p>
                     </td>
 
                     {/* Column 5: Total stock */}
-                    <td className="py-4 px-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-bold text-[#221712]">
+                    <td className="whitespace-nowrap px-2.5 py-2.5 text-right">
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <p className="tabular-nums text-ink">
                           {prod.currentStock ?? 0}
                         </p>
                         {(prod.currentStock ?? 0) === 0 && canImport && prod.status !== 'DISCONTINUED' && prod.id && (
@@ -661,7 +660,7 @@ export function InventoryPage() {
                               navigate('/purchase-orders/new', { state: { prefillProductId: prod.id } })
                             }}
                             title="Chuyển nhanh sang trang nhập hàng cho sản phẩm này"
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#faece3] hover:bg-[#f4d8c7] border border-[#e5c2ae] px-2 py-1 text-[11px] font-bold text-[#9a3b20] transition cursor-pointer"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-line bg-accent-soft/60 px-2 py-1 text-xs font-medium text-accent transition hover:bg-accent-soft"
                           >
                             <span>Nhập hàng</span>
                             <ArrowRight className="size-3" aria-hidden="true" />
@@ -670,38 +669,34 @@ export function InventoryPage() {
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 font-bold text-[#221712]">{prod.displayQuantity ?? 0}</td>
+                    <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-ink">{prod.displayQuantity ?? 0}</td>
 
                     {/* Column 5: Retail Price, VAT */}
-                    <td className="py-4 px-6 text-right">
-                      <div className="flex items-center justify-end gap-3">
-                        <div>
-                          <p className="font-mono text-sm font-extrabold text-[#a13d22]">
-                            {prod.retailPrice.toLocaleString('vi-VN')} đ
-                          </p>
-                          <span className="mt-1 inline-block px-2 py-0.5 rounded bg-[#f9ebe2] text-[#b4533c] font-mono text-[10px] font-bold">
-                            VAT {vatPct}%
-                          </span>
-                        </div>
-                      </div>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                      <p className="font-medium tabular-nums text-ink">
+                        {prod.retailPrice.toLocaleString('vi-VN')} đ
+                      </p>
+                      <span className="mt-0.5 inline-block rounded bg-neutral-soft px-1.5 py-0.5 font-mono text-[11px] font-normal text-muted">
+                        VAT {vatPct}%
+                      </span>
                     </td>
 
                     {/* Column 6: Actions */}
-                    <td className="py-4 px-6 text-right">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right">
                       <div
-                        className="flex items-center gap-1"
+                        className="inline-flex items-center justify-end gap-1"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
                           type="button"
                           title="Xem chi tiết & Cập nhật"
                           onClick={() => handleOpenEditProduct(prod)}
-                          className="p-2 rounded-xl bg-[#fbf3ed] hover:bg-[#f2e2d6] text-[#6d4934] transition cursor-pointer"
+                          className="cursor-pointer rounded-xl bg-accent-soft/50 p-2 text-ink-soft transition hover:bg-accent-soft"
                         >
                           <Edit3 className="size-3.5" />
                         </button>
 
-                        {canManageProduct &&
+                        {canDiscontinueProduct &&
                           (prod.status === 'ACTIVE' ? (
                             <button
                               type="button"
@@ -709,7 +704,7 @@ export function InventoryPage() {
                               onClick={() =>
                                 handleToggleProductStatus(prod)
                               }
-                              className="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 transition cursor-pointer"
+                              className="cursor-pointer rounded-xl bg-danger-soft p-2 text-danger transition hover:bg-danger/15"
                             >
                               <Ban className="size-3.5" />
                             </button>
@@ -720,7 +715,7 @@ export function InventoryPage() {
                               onClick={() =>
                                 handleToggleProductStatus(prod)
                               }
-                              className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition cursor-pointer"
+                              className="cursor-pointer rounded-xl bg-success-soft p-2 text-success transition hover:bg-success/15"
                             >
                               <CheckCircle2 className="size-3.5" />
                             </button>
@@ -735,7 +730,7 @@ export function InventoryPage() {
                 <tr>
                   <td
                     colSpan={8}
-                    className="py-12 text-center text-xs text-[#8a7062]"
+                    className="py-12 text-center text-sm text-muted"
                   >
                     Không tìm thấy sản phẩm nào khớp với bộ lọc hiện tại.
                   </td>

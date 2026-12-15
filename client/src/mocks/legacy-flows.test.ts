@@ -121,10 +121,12 @@ describe('PROD-01 sản phẩm', () => {
     expect(list.items.some((p) => p.sku === 'SKU-NEW-2')).toBe(false)
   })
 
-  it('phân quyền (ma trận PROD-01..03): Kho quản lý được, thu ngân chỉ xem', async () => {
+  it('phân quyền (ma trận PROD-01..03): Kho sửa được SP nhưng không được ngừng KD, thu ngân chỉ xem', async () => {
     await loginAs('inventory01')
     await get('/products')
-    await expectFail('/products/SKU-EL-ANR50/deactivate', patch({}), 409, 'PROD_HAS_STOCK') // qua được kiểm quyền
+    await expectFail('/products/SKU-EL-ANR50/deactivate', patch({}), 403, 'AUTH_FORBIDDEN')
+    await loginAs('manager01')
+    await expectFail('/products/SKU-EL-ANR50/deactivate', patch({}), 409, 'PROD_HAS_STOCK') // quản lý qua được kiểm quyền
     await loginAs('cashier01')
     await get('/products')
     await expectFail('/products', post({}), 403, 'AUTH_FORBIDDEN')
