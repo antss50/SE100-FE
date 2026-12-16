@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import {
   Ban,
@@ -9,14 +10,16 @@ import {
   RotateCcw,
   Search,
   Shield,
-  ShieldAlert,
   Users,
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PERMISSION_MODULE_TITLES } from '../../domain/permissions'
+import { useCan } from '../../app/usePermission'
 import { ApiClientError } from '../../lib/api-client'
+import { queryKeys } from '../../lib/query-keys'
 import { rbacService } from '../../services/rbac.service'
+import { usersService } from '../../services/users.service'
 import type {
   RbacPermissionItem,
   RbacPermissionsGrouped,
@@ -32,6 +35,12 @@ const MODULE_TITLES: Record<string, string> = Object.fromEntries(
 )
 
 export function RbacPage() {
+  const canViewUsers = useCan('USER_MANAGE')
+  const usersSummary = useQuery({
+    queryKey: queryKeys.users.summary,
+    queryFn: () => usersService.getSummary(),
+    enabled: canViewUsers,
+  }).data?.data
   const [roles, setRoles] = useState<RbacRole[]>([])
   const [permissionsGrouped, setPermissionsGrouped] =
     useState<RbacPermissionsGrouped>({})
@@ -147,7 +156,7 @@ export function RbacPage() {
     }
   }
 
-  const totalPermissionsCount = Object.values(permissionsGrouped).flat().length || 24
+  const totalPermissionsCount = Object.values(permissionsGrouped).flat().length
 
   return (
     <div className="space-y-6">
@@ -191,15 +200,15 @@ export function RbacPage() {
         </div>
       </div>
 
-      {/* 4 KPI Cards */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 3 KPI Cards */}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="rounded-2xl bg-white border border-[#ead9ce] p-5 shadow-2xs flex items-center justify-between">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#8c7265]">
               TÀI KHOẢN HOẠT ĐỘNG
             </p>
             <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-3xl font-extrabold text-[#221712]">28</span>
+              <span className="text-3xl font-extrabold text-[#221712]">{usersSummary?.activeUsers ?? '—'}</span>
               <span className="text-xs text-[#8a7062]">nhân sự</span>
             </div>
           </div>
@@ -214,27 +223,12 @@ export function RbacPage() {
               TỔNG ĐIỂM QUYỀN (PERMISSIONS)
             </p>
             <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-3xl font-extrabold text-[#221712]">24</span>
-              <span className="text-xs text-[#8a7062]">rules</span>
+              <span className="text-3xl font-extrabold text-[#221712]">{totalPermissionsCount || '—'}</span>
+              <span className="text-xs text-[#8a7062]">quyền</span>
             </div>
           </div>
           <div className="size-10 rounded-xl bg-[#f7efe4] text-[#9a6b3b] grid place-items-center">
             <KeyRound className="size-5" />
-          </div>
-        </div>
-
-        <div className="rounded-2xl bg-white border border-[#ead9ce] p-5 shadow-2xs flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#8c7265]">
-              QUYỀN KHẨN CẤP (OVERRIDES)
-            </p>
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-3xl font-extrabold text-red-700">0</span>
-              <span className="text-xs text-[#8a7062]">vi phạm</span>
-            </div>
-          </div>
-          <div className="size-10 rounded-xl bg-red-50 text-red-600 grid place-items-center">
-            <ShieldAlert className="size-5" />
           </div>
         </div>
 
@@ -296,7 +290,7 @@ export function RbacPage() {
                         {role.roleName}
                       </h3>
                       <p className="text-[11px] text-[#856b5d]">
-                        {role._count?.userRoles ?? 1} Tài khoản nhân sự
+                        {role._count?.userRoles ?? 0} Tài khoản nhân sự
                       </p>
                     </div>
                   </div>

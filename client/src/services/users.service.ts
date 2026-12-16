@@ -7,6 +7,7 @@ import type {
   GetUsersParams,
   PaginatedData,
   UserItem,
+  UsersSummary,
 } from '../types/api'
 import { toQueryString } from './query'
 
@@ -16,6 +17,11 @@ export const usersService = {
   /** AUTH-04: GET /users */
   getUsers(params: GetUsersParams = {}): Promise<ApiSuccessResponse<PaginatedData<UserItem>>> {
     return apiRequest<PaginatedData<UserItem>>(`/users${toQueryString(params)}`, { method: 'GET' })
+  },
+
+  /** AUTH-04: GET /users/summary — tổng tài khoản, phân bổ vai trò, ai đang mở ca. */
+  getSummary(): Promise<ApiSuccessResponse<UsersSummary>> {
+    return apiRequest<UsersSummary>('/users/summary', { method: 'GET' })
   },
 
   /** AUTH-04: POST /users */

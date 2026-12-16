@@ -2,9 +2,6 @@ import {
   ArrowRight,
   Award,
   Ban,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Download,
   Edit3,
@@ -15,13 +12,14 @@ import {
   Phone,
   Search,
   ShoppingCart,
-  Sparkles,
-  UserCheck,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useCan } from '../../app/usePermission'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { queryKeys } from '../../lib/query-keys'
 import { customersService } from '../../services/customers.service'
+import { promotionsService } from '../../services/promotions.service'
 import {
   parseCustomerNote,
   serializeCustomerNote,
@@ -35,7 +33,6 @@ import {
   formatCurrency,
   formatNumber,
   getInitials,
-  getSkinTypeLabel,
   pointActionLabel,
 } from '../../utils/format'
 
@@ -44,7 +41,8 @@ export function CustomerDetailPage() {
   const navigate = useNavigate()
   const canLock = useCan('CUSTOMER_LOCK')
 
-  const [customer, setCustomer] = useState<CustomerItem | null>(null)
+  const queryClient = useQueryClient()
+  const [thisYear] = useState(() => new Date().getFullYear())
   const [activeTab, setActiveTab] = useState<'ORDERS' | 'POINTS' | 'PROFILE'>(
     'ORDERS'
   )
@@ -57,32 +55,61 @@ export function CustomerDetailPage() {
   const [editSkinType, setEditSkinType] = useState<SkinType>('COMBINATION')
   const [editCareNote, setEditCareNote] = useState('')
 
-  useEffect(() => {
-    customersService
-      .getCustomerByCode(customerCode || 'KH0001')
-      .then((res) => setCustomer(res.data))
-      .catch(() => {
-        // fallback to first customer
-        customersService
-          .getCustomerByCode('KH0001')
-          .then((res) => setCustomer(res.data))
-      })
-  }, [customerCode])
+  const detailKey = queryKeys.customers.detail(customerCode ?? '')
+  const customerQuery = useQuery({
+    queryKey: detailKey,
+    queryFn: () => customersService.getCustomerByCode(customerCode ?? ''),
+    enabled: Boolean(customerCode),
+    retry: false,
+  })
+  const loyaltyQuery = useQuery({
+    queryKey: queryKeys.customers.loyaltyConfig,
+    queryFn: () => promotionsService.getLoyaltyConfig(),
+  })
+  const customer = customerQuery.data?.data ?? null
+  const setCustomer = (updated: CustomerItem) => {
+    queryClient.setQueryData(detailKey, { ...customerQuery.data, data: updated })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.customers.summary })
+  }
 
   if (!customer) {
+    const failed = !customerCode || customerQuery.isError
     return (
       <div className="p-8 text-center text-xs text-[#8a7062]">
-        Đang tải hồ sơ khách hàng...
+        {failed ? (
+          <>
+            Không tìm thấy khách hàng {customerCode ?? ''}.{' '}
+            <Link to="/customers" className="font-semibold text-[#9a462d] hover:underline">
+              Quay lại danh sách
+            </Link>
+          </>
+        ) : (
+          'Đang tải hồ sơ khách hàng...'
+        )}
       </div>
     )
   }
+
+  const loyalty = loyaltyQuery.data?.data
+  const pointValue = loyalty?.redemptionValuePerPoint
+  const tiers = [...(loyalty?.tiers ?? [])].sort((a, b) => a.minSpend - b.minSpend)
+  const nextTier = tiers.find((t) => t.minSpend > parseFloat(customer.totalSpent || '0'))
+  const currentTierMin = tiers.filter((t) => t.minSpend <= parseFloat(customer.totalSpent || '0')).at(-1)?.minSpend ?? 0
 
   const parsedNote = parseCustomerNote(customer.note)
   const isInactive = customer.status === 'INACTIVE'
   const totalSpentNum = parseFloat(customer.totalSpent || '0')
   const ordersCount =
-    customer.completedOrdersCount || customer.orderHistories?.length || 1
-  const avgOrderVal = Math.round(totalSpentNum / Math.max(1, ordersCount))
+    customer.completedOrdersCount ?? customer.orderHistories?.length ?? 0
+  const avgOrderVal = ordersCount > 0 ? Math.round(totalSpentNum / ordersCount) : 0
+  const histories = customer.orderHistories ?? []
+  const ordersThisYear = histories.filter((o) => new Date(o.purchasedAt).getFullYear() === thisYear).length
+  const ordersLastYear = histories.filter((o) => new Date(o.purchasedAt).getFullYear() === thisYear - 1).length
+  const yearGrowth = ordersLastYear > 0 ? Math.round(((ordersThisYear - ordersLastYear) / ordersLastYear) * 100) : null
+  const returnedOrders = histories.filter((o) => o.status === 'RETURNED').length
+  const tierProgress = nextTier
+    ? Math.max(0, Math.min(100, Math.round(((totalSpentNum - currentTierMin) / (nextTier.minSpend - currentTierMin)) * 100)))
+    : 100
 
   const openEditModal = () => {
     setEditFullName(customer.fullName)
@@ -254,7 +281,7 @@ export function CustomerDetailPage() {
                 <p className="font-mono text-2xl font-extrabold text-amber-100">
                   {formatNumber(customer.rewardPoints)}{' '}
                   <span className="text-xs font-normal text-amber-200/90">
-                    pts (~{formatCurrency(customer.rewardPoints * 100)})
+                    pts{pointValue ? ` (~${formatCurrency(customer.rewardPoints * pointValue)})` : ''}
                   </span>
                 </p>
               </div>
@@ -266,9 +293,9 @@ export function CustomerDetailPage() {
                 <span className="mt-1 inline-block px-2.5 py-1 rounded-lg bg-white/15 text-[11px] font-bold text-amber-50">
                   Giảm{' '}
                   {Math.round(
-                    parseFloat(customer.tier?.discountRate || '0.12') * 100
+                    parseFloat(customer.tier?.discountRate || '0') * 100
                   )}
-                  % + Quà VIP
+                  % theo hạng
                 </span>
               </div>
             </div>
@@ -276,13 +303,19 @@ export function CustomerDetailPage() {
             <div className="mt-4 pt-3 border-t border-white/15">
               <div className="flex items-center justify-between text-[11px] text-amber-100/90">
                 <span>Tiến độ cấp bậc</span>
-                <span className="font-bold">Cấp tối đa (100%)</span>
+                <span className="font-bold">
+                  {nextTier ? `${tierProgress}%` : loyalty ? 'Cấp tối đa (100%)' : '—'}
+                </span>
               </div>
               <div className="mt-1.5 h-1.5 w-full rounded-full bg-black/30 overflow-hidden">
-                <div className="h-full bg-amber-300 w-full rounded-full" />
+                <div className="h-full bg-amber-300 rounded-full" style={{ width: `${loyalty ? tierProgress : 0}%` }} />
               </div>
               <p className="mt-1.5 text-[10px] italic text-amber-200/80 text-center">
-                Đã đạt cấp bậc cao nhất của hệ thống Lumina
+                {!loyalty
+                  ? 'Đang tải cấu hình hạng thẻ…'
+                  : nextTier
+                    ? `Còn ${formatCurrency(nextTier.minSpend - totalSpentNum)} để lên ${nextTier.tierName ?? nextTier.tier}`
+                    : 'Đã đạt hạng cao nhất'}
               </p>
             </div>
           </div>
@@ -295,9 +328,12 @@ export function CustomerDetailPage() {
               <div className="size-9 rounded-xl bg-[#faf1ea] text-[#9a462d] grid place-items-center">
                 <FileText className="size-4" />
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#fbeae2] text-[#9a462d] font-mono text-[10px] font-bold">
-                +18% năm 2024
-              </span>
+              {yearGrowth !== null && (
+                <span className="px-2.5 py-0.5 rounded-full bg-[#fbeae2] text-[#9a462d] font-mono text-[10px] font-bold">
+                  {yearGrowth >= 0 ? '+' : ''}
+                  {yearGrowth}% số đơn so với {thisYear - 1}
+                </span>
+              )}
             </div>
 
             <div className="my-4">
@@ -319,9 +355,6 @@ export function CustomerDetailPage() {
               <div className="size-9 rounded-xl bg-[#faf1ea] text-[#9a462d] grid place-items-center">
                 <FileText className="size-4" />
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#fbeae2] text-[#9a462d] font-mono text-[10px] font-bold">
-                Top 5% Boutique
-              </span>
             </div>
 
             <div className="my-4">
@@ -335,7 +368,7 @@ export function CustomerDetailPage() {
             </div>
 
             <p className="text-[11px] text-[#7c6255] pt-3 border-t border-[#f3e6de]">
-              ⇄ Tỷ lệ quay lại mua sắm: <strong>94%</strong>
+              ⇄ Đơn đã đổi trả: <strong>{returnedOrders}</strong>
             </p>
           </div>
 
@@ -354,13 +387,13 @@ export function CustomerDetailPage() {
                 Đơn hàng gần nhất
               </p>
               <p className="mt-1 text-lg font-extrabold text-[#221712]">
-                {customer.lastOrderText || 'Hôm qua, 14:20'}
+                {customer.lastOrderText || '—'}
               </p>
             </div>
 
             <p className="text-[11px] text-[#7c6255] pt-3 border-t border-[#f3e6de]">
               <strong className="font-mono text-[#9a462d]">
-                {customer.lastOrderCode || '#HD-90823'}
+                {customer.lastOrderCode || '—'}
               </strong>{' '}
               Tại cửa hàng
             </p>
@@ -540,32 +573,6 @@ export function CustomerDetailPage() {
                   Hiển thị {orders.length} trên {ordersCount} hóa đơn đã thanh
                   toán
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    className="size-8 rounded-lg border border-[#e5d5cb] grid place-items-center"
-                  >
-                    <ChevronLeft className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    className="size-8 rounded-lg bg-[#8f422a] text-white font-bold"
-                  >
-                    1
-                  </button>
-                  <button
-                    type="button"
-                    className="size-8 rounded-lg border border-[#e5d5cb] bg-white font-bold"
-                  >
-                    2
-                  </button>
-                  <button
-                    type="button"
-                    className="size-8 rounded-lg border border-[#e5d5cb] grid place-items-center"
-                  >
-                    <ChevronRight className="size-4" />
-                  </button>
-                </div>
               </div>
             </div>
           </div>
@@ -663,7 +670,7 @@ export function CustomerDetailPage() {
               <div className="flex justify-between py-1.5">
                 <span className="text-[#7c6255]">Địa chỉ giao hàng:</span>
                 <span className="text-right max-w-xs font-medium text-[#221712]">
-                  {customer.address || 'TP. Hồ Chí Minh'}
+                  {customer.address || '—'}
                 </span>
               </div>
             </div>

@@ -48,8 +48,17 @@ export const queryKeys = {
     all: ['settings'] as const,
     store: ['settings', 'store'] as const,
   },
+  users: {
+    all: ['users'] as const,
+    list: (params: object) => ['users', 'list', params] as const,
+    summary: ['users', 'summary'] as const,
+    detail: (idOrCode: number | string) => ['users', 'detail', String(idOrCode)] as const,
+  },
   customers: {
     all: ['customers'] as const,
+    list: (params: object) => ['customers', 'list', params] as const,
+    summary: ['customers', 'summary'] as const,
+    loyaltyConfig: ['customers', 'loyalty-config'] as const,
     byPhone: (phone: string) => ['customers', 'by-phone', phone] as const,
     detail: (id: number | string) => ['customers', 'detail', String(id)] as const,
   },

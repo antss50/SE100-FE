@@ -103,8 +103,20 @@ export interface UserItem {
   monthlyCompletedOrders?: number
   monthlyReturnOrders?: number
   returnRatePercent?: number
-  weeklyRevenue?: { day: string; amount: number; isPeak?: boolean }[]
+  /** 7 ngày gần nhất, từ 6 ngày trước tới hôm nay; day ∈ CN, T2..T7. */
+  weeklyRevenue?: { day: string; date?: string; amount: number; isPeak?: boolean }[]
   activityLogs?: StaffActivityLog[]
+}
+
+/** AUTH-04: GET /users/summary — số liệu cho 3 thẻ ở trang nhân sự. */
+export interface UsersSummary {
+  totalUsers: number
+  activeUsers: number
+  lockedUsers: number
+  /** Đếm theo vai trò; một người nhiều vai trò được đếm ở mỗi vai trò. */
+  byRole: Partial<Record<RoleCode, number>>
+  openShiftCount: number
+  openShifts: { userId: number; employeeCode: string; fullName: string; openedAt: string }[]
 }
 
 export interface GetUsersParams {
@@ -243,6 +255,26 @@ export interface CustomerItem {
   favoriteBrands?: string
   pointHistories?: PointHistoryItem[]
   orderHistories?: CustomerOrderHistoryItem[]
+}
+
+/** CUS-01: GET /customers/summary — số liệu tổng hợp cho 4 thẻ ở trang danh sách khách hàng. */
+export interface CustomerSummary {
+  totalCustomers: number
+  newThisMonth: number
+  /** % tăng số khách so với đầu tháng; null khi đầu tháng chưa có khách. */
+  growthPercent: number | null
+  /** Hạng GOLD + DIAMOND (theo hạng hiện tại). */
+  vipCustomers: number
+  /** Tổng điểm khả dụng của khách ACTIVE. */
+  totalRewardPoints: number
+  /** totalRewardPoints × giá trị quy đổi 1 điểm (đồng). */
+  rewardPointsValue: number
+  inactiveCustomers: number
+  /** 3 trường doanh thu (trước làm tròn, 30 ngày) chỉ có khi người gọi có quyền REPORT_REVENUE. */
+  netRevenue30Days?: number
+  vipNetRevenue30Days?: number
+  /** null khi doanh thu 30 ngày ≤ 0. */
+  vipRevenueSharePercent?: number | null
 }
 
 export interface GetCustomersParams {

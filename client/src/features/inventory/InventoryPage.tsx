@@ -6,8 +6,6 @@ import {
   Barcode,
   Boxes,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Edit3,
   FolderPlus,
   Layers,
@@ -17,9 +15,11 @@ import {
   Tag,
   X,
 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCan } from '../../app/usePermission'
+import { Pagination } from '../../components/ui'
 import { ApiClientError } from '../../lib/api-client'
 import { productsService } from '../../services/products.service'
 import type { BrandItem, CategoryItem, ProductItem } from '../../types/api'
@@ -98,7 +98,9 @@ function ProductThumbnail({ product }: { product: ProductItem }) {
 export function InventoryPage() {
   const navigate = useNavigate()
   const canImport = useCan('STOCK_IMPORT_CREATE')
-  const canDiscontinueProduct = useCan('PRODUCT_MANAGE') && useCan('STOCK_DISPOSAL_APPROVE')
+  const canManageProduct = useCan('PRODUCT_MANAGE')
+  const canApproveDisposal = useCan('STOCK_DISPOSAL_APPROVE')
+  const canDiscontinueProduct = canManageProduct && canApproveDisposal
   const [products, setProducts] = useState<ProductItem[]>([])
   const [totalItems, setTotalItems] = useState(0)
   const [categories, setCategories] = useState<CategoryItem[]>([])
@@ -110,6 +112,18 @@ export function InventoryPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [reloadTick, setReloadTick] = useState(0)
+
+  // Số liệu thẻ tổng quan: chỉ cần totalItems nên gọi với pageSize = 1.
+  const activeCountQuery = useQuery({
+    queryKey: ['catalog', 'product-count', 'ACTIVE', reloadTick],
+    queryFn: () => productsService.getProducts({ status: 'ACTIVE', page: 1, pageSize: 1 }),
+  })
+  const lowStockCountQuery = useQuery({
+    queryKey: ['catalog', 'product-count', 'LOW_STOCK', reloadTick],
+    queryFn: () => productsService.getProducts({ status: 'LOW_STOCK', page: 1, pageSize: 1 }),
+  })
+  const activeSkuCount = activeCountQuery.data?.data.totalItems
+  const lowStockCount = lowStockCountQuery.data?.data.totalItems
 
   const resetProductFilters = () => {
     setKeyword('')
@@ -359,7 +373,7 @@ export function InventoryPage() {
                 TỔNG SKU HOẠT ĐỘNG
               </p>
               <p className="mt-2 font-mono text-3xl font-extrabold text-[#a13d22]">
-                1.240
+                {activeSkuCount === undefined ? '—' : formatNumber(activeSkuCount)}
               </p>
             </div>
             <div className="size-11 rounded-2xl bg-[#faece3] text-[#a13d22] grid place-items-center">
@@ -368,10 +382,7 @@ export function InventoryPage() {
           </div>
 
           <div className="mt-4 flex items-center gap-2 text-xs">
-            <span className="px-2 py-0.5 rounded-lg bg-[#fde8e0] text-[#b4482a] font-mono text-[11px] font-bold">
-              ↗ +38
-            </span>
-            <span className="text-[#7c6356]">thêm mới trong tháng</span>
+            <span className="text-[#7c6356]">Sản phẩm đang kinh doanh</span>
           </div>
         </div>
 
@@ -388,7 +399,7 @@ export function InventoryPage() {
                 THƯƠNG HIỆU PHÂN PHỐI
               </p>
               <p className="mt-2 font-mono text-3xl font-extrabold text-[#221712]">
-                {Math.max(42, brands.length)}
+                {brands.length}
               </p>
             </div>
             <div className="size-11 rounded-2xl bg-[#faefe4] text-[#9a6b36] grid place-items-center">
@@ -428,7 +439,10 @@ export function InventoryPage() {
 
           <div className="mt-4 flex items-center justify-between text-xs">
             <span className="text-[#7c6356] truncate pr-2">
-              Skincare, Makeup, Bodycare...
+              {categories
+                .slice(0, 3)
+                .map((c) => c.categoryName)
+                .join(', ') || '—'}
             </span>
             <span className="font-mono text-[11px] font-bold text-[#9a462d] shrink-0">
               {activeCategoryRatio}% Active
@@ -438,11 +452,10 @@ export function InventoryPage() {
 
         {/* Card 4: DƯỚI ĐỊNH MỨC AN TOÀN */}
         <div
-          onClick={() =>
-            setStatusFilter((prev) =>
-              prev === 'LOW_STOCK' ? 'ACTIVE' : 'LOW_STOCK'
-            )
-          }
+          onClick={() => {
+            setStatusFilter((prev) => (prev === 'LOW_STOCK' ? 'ACTIVE' : 'LOW_STOCK'))
+            setPage(1)
+          }}
           className={`rounded-3xl border p-5 shadow-2xs flex flex-col justify-between cursor-pointer transition ${statusFilter === 'LOW_STOCK'
             ? 'bg-red-50/90 border-red-300'
             : 'bg-[#fff9f7] border-[#f3d4ca] hover:border-red-300'
@@ -454,7 +467,7 @@ export function InventoryPage() {
                 DƯỚI ĐỊNH MỨC AN TOÀN
               </p>
               <p className="mt-2 font-mono text-3xl font-extrabold text-red-600">
-                15
+                {lowStockCount === undefined ? '—' : formatNumber(lowStockCount)}
               </p>
             </div>
             <div className="size-11 rounded-2xl bg-red-100/80 text-red-600 grid place-items-center">
@@ -499,7 +512,7 @@ export function InventoryPage() {
             className="rounded-2xl bg-[#fbf3ed] border border-[#efe0d6] px-4 py-2.5 text-xs font-semibold text-[#3b2920] outline-none cursor-pointer"
           >
             <option value="ALL">
-              Tất cả Thương hiệu ({Math.max(42, brands.length)})
+              Tất cả Thương hiệu ({brands.length})
             </option>
             {brands.map((b) => (
               <option key={b.brandCode} value={b.brandCode}>
@@ -575,7 +588,7 @@ export function InventoryPage() {
               {products.map((prod) => {
                 const vatPct = Math.round((prod.taxRate || 0.1) * 100)
                 const isLowStock =
-                  (prod.currentStock ?? 20) <= (prod.minStockAlert ?? 10)
+                  (prod.currentStock ?? 0) <= (prod.minStockAlert ?? 10)
 
                 return (
                   <tr
@@ -607,9 +620,9 @@ export function InventoryPage() {
                               )
                             )}
                           </div>
-                          <p className="mt-0.5 truncate text-xs text-muted" title={prod.description || 'Sản phẩm phân phối chính hãng Lumina POS'}>
+                          <p className="mt-0.5 truncate text-xs text-muted" title={prod.description || undefined}>
                             {prod.description ||
-                              'Sản phẩm phân phối chính hãng Lumina POS'}
+                              '—'}
                           </p>
                         </div>
                       </div>
@@ -642,7 +655,7 @@ export function InventoryPage() {
                         {prod.unit} {prod.volume}
                       </p>
                       <p className="mt-0.5 text-xs text-muted">
-                        {prod.packagingDetail || 'Tiêu chuẩn hãng'}
+                        {prod.packagingDetail || '—'}
                       </p>
                     </td>
 
@@ -741,70 +754,23 @@ export function InventoryPage() {
         </div>
 
         {/* Table Footer Pagination */}
-        <div className="px-6 py-4 bg-[#faf1ea] border-t border-[#eeddd2] flex flex-wrap items-center justify-between gap-4 text-xs text-[#6d5549]">
-          <div className="flex flex-wrap items-center gap-3">
-            <span>
-              Hiển thị <strong>1 – {products.length}</strong> trên tổng số{' '}
-              <strong>
-                {formatNumber(Math.max(1240, totalItems, products.length))}
-              </strong>{' '}
-              sản phẩm
-            </span>
-            <span className="text-[#cfb8aa]">•</span>
-            <div className="flex items-center gap-2">
-              <span>Dòng mỗi trang:</span>
-              <select
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-                className="rounded-lg bg-white border border-[#e5d2c6] px-2.5 py-1 text-xs font-bold text-[#221712] outline-none"
-              >
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="size-8 rounded-lg border border-[#e5d2c6] bg-white/70 grid place-items-center text-[#6d5549] disabled:opacity-40 cursor-pointer"
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eeddd2] bg-[#faf1ea] pl-6 text-xs text-[#6d5549]">
+          <label className="flex items-center gap-2">
+            <span>Dòng mỗi trang:</span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value))
+                setPage(1)
+              }}
+              className="rounded-lg bg-white border border-[#e5d2c6] px-2.5 py-1 text-xs font-bold text-[#221712] outline-none"
             >
-              <ChevronLeft className="size-4" />
-            </button>
-
-            {[1, 2, 3].map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPage(p)}
-                className={`size-8 rounded-lg text-xs font-bold transition cursor-pointer ${page === p
-                  ? 'bg-[#da7756] text-white shadow-xs'
-                  : 'bg-white border border-[#e5d2c6] text-[#4a362c] hover:bg-[#f7ebe2]'
-                  }`}
-              >
-                {p}
-              </button>
-            ))}
-            <span className="px-1 text-[#8c7265]">...</span>
-            <button
-              type="button"
-              onClick={() => setPage(62)}
-              className="size-8 rounded-lg bg-white border border-[#e5d2c6] text-xs font-bold text-[#4a362c]"
-            >
-              62
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPage((p) => p + 1)}
-              className="size-8 rounded-lg border border-[#e5d2c6] bg-white/70 grid place-items-center text-[#6d5549] cursor-pointer"
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+          </label>
+          <Pagination page={page} pageSize={pageSize} totalItems={totalItems} onPageChange={setPage} unit="sản phẩm" />
         </div>
       </div>
 
@@ -991,7 +957,7 @@ export function InventoryPage() {
                           </span>
                         </div>
                         <p className="text-[11px] text-[#7c6356]">
-                          {cat.description || 'Danh mục mỹ phẩm chuẩn'}
+                          {cat.description || '—'}
                         </p>
                         <p className="text-[10px] font-mono font-semibold text-[#8c673a]">
                           Số lượng sản phẩm: {cat.productCount ?? 0}
@@ -1074,7 +1040,7 @@ export function InventoryPage() {
                           </span>
                         </div>
                         <p className="text-[11px] text-[#7c6356]">
-                          {b.description || 'Thương hiệu phân phối chính hãng'}
+                          {b.description || '—'}
                         </p>
                         <p className="text-[10px] font-mono font-semibold text-[#8c673a]">
                           Số lượng sản phẩm: {b.productCount ?? 0}

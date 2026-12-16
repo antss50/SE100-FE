@@ -1,8 +1,9 @@
 import { z } from 'zod'
-import type { CustomerItem } from '../../types/api'
+import type { CustomerItem, CustomerSummary } from '../../types/api'
 import { MockHttpError, keywordOf, notFound, ok, paginate, parseBody, sameText } from '../http'
+import { loyaltySettings } from '../loyalty'
 import type { MockRoute } from '../router'
-import { toDateOnly } from '../time'
+import { addDays, toDateOnly } from '../time'
 
 const phone = z
   .string()
@@ -41,7 +42,62 @@ function assertPhoneUnique(customers: CustomerItem[], phoneNumber: string, excep
   }
 }
 
+const VIP_TIERS = new Set(['GOLD', 'DIAMOND'])
+const round1 = (n: number) => Math.round(n * 10) / 10
+
+/** joinedAt của seed là "dd/MM/yyyy", khách tạo mới là "yyyy-MM-dd" → luôn trả "yyyy-MM-dd". */
+function joinedDateOf(c: CustomerItem): string {
+  const v = c.joinedAt ?? ''
+  const vn = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+  return vn ? `${vn[3]}-${vn[2]}-${vn[1]}` : v.slice(0, 10)
+}
+
 export const customerRoutes: MockRoute[] = [
+  {
+    method: 'GET',
+    path: '/customers/summary',
+    permission: 'CUSTOMER_VIEW',
+    handler: ({ db, now, permissions }) => {
+      const customers = db.read('customers')
+      const monthStart = `${toDateOnly(now).slice(0, 7)}-01`
+      const newThisMonth = customers.filter((c) => joinedDateOf(c) >= monthStart).length
+      const atMonthStart = customers.length - newThisMonth
+      const vipIds = new Set(customers.filter((c) => VIP_TIERS.has(c.tier?.tierCode ?? '')).map((c) => c.id))
+      const active = customers.filter((c) => c.status === 'ACTIVE')
+      const totalRewardPoints = active.reduce((n, c) => n + c.rewardPoints, 0)
+      const data: CustomerSummary = {
+        totalCustomers: customers.length,
+        newThisMonth,
+        growthPercent: atMonthStart > 0 ? round1((newThisMonth / atMonthStart) * 100) : null,
+        vipCustomers: vipIds.size,
+        totalRewardPoints,
+        rewardPointsValue: totalRewardPoints * loyaltySettings(db).redeemValue,
+        inactiveCustomers: customers.length - active.length,
+      }
+
+      // Doanh thu 30 ngày (hôm nay + 29 ngày trước), trước làm tròn; chỉ người có quyền báo cáo doanh thu.
+      if (permissions.includes('REPORT_REVENUE')) {
+        const since = toDateOnly(addDays(now, -29))
+        const orders = db
+          .read('orders')
+          .filter((o) => o.status === 'COMPLETED' && o.completedAt && o.completedAt.slice(0, 10) >= since)
+        const revenue = (o: (typeof orders)[number]) => o.totalAmount - (o.roundingAdjustment ?? 0)
+        const vipOrderCodes = new Set(orders.filter((o) => o.customerId !== null && vipIds.has(o.customerId)).map((o) => o.orderCode))
+        const returns = db
+          .read('returns')
+          .filter((r) => r.status === 'COMPLETED' && r.createdAt.slice(0, 10) >= since)
+        const refund = (r: (typeof returns)[number]) => r.totalRefundAmount - (r.roundingAdjustment ?? 0)
+        const net = orders.reduce((n, o) => n + revenue(o), 0) - returns.reduce((n, r) => n + refund(r), 0)
+        const vipNet =
+          orders.filter((o) => vipOrderCodes.has(o.orderCode)).reduce((n, o) => n + revenue(o), 0) -
+          returns.filter((r) => vipOrderCodes.has(r.originalOrderCode)).reduce((n, r) => n + refund(r), 0)
+        data.netRevenue30Days = net
+        data.vipNetRevenue30Days = vipNet
+        data.vipRevenueSharePercent = net > 0 ? round1((vipNet / net) * 100) : null
+      }
+      return ok(data, 'Lấy số liệu tổng hợp khách hàng thành công')
+    },
+  },
   {
     method: 'GET',
     path: '/customers',

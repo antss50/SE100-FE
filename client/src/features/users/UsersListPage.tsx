@@ -1,8 +1,7 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Ban,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Download,
   Eye,
@@ -14,70 +13,52 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '../../app/store'
 import { ApiClientError } from '../../lib/api-client'
+import { queryKeys } from '../../lib/query-keys'
 import { usersService } from '../../services/users.service'
 import type { UserItem } from '../../types/api'
-import { getInitials, getRoleBadgeMeta } from '../../utils/format'
+import { formatAnyDateTime, getInitials, getRoleBadgeMeta } from '../../utils/format'
 import { CreateUserModal } from './CreateUserModal'
-import { toast } from '../../components/ui'
+import { Pagination, toast } from '../../components/ui'
 import { getErrorMessage } from '../../utils/error'
+
+const PAGE_SIZE = 20
+
+/** Thứ tự và màu của thanh phân bổ vai trò. */
+const ROLE_SEGMENTS = [
+  { code: 'ADMIN', label: 'ADMIN', color: '#9f311b' },
+  { code: 'STORE_MANAGER', label: 'MGR', color: '#4b6036' },
+  { code: 'INVENTORY_STAFF', label: 'INVENTORY', color: '#d37b2c' },
+  { code: 'CASHIER', label: 'CASHIER', color: '#dfbeaa' },
+] as const
 
 export function UsersListPage() {
   const currentUserId = useAuthStore((s) => s.user?.id)
-  const [users, setUsers] = useState<UserItem[]>([])
-  const [totalItems, setTotalItems] = useState(0)
+  const queryClient = useQueryClient()
   const [keyword, setKeyword] = useState('')
   const [roleFilter, setRoleFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [page, setPage] = useState(1)
-  const [isLoading, setIsLoading] = useState(false)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
 
-  const fetchUsers = useCallback(async () => {
-    setIsLoading(true)
-    try {
-      const res = await usersService.getUsers({
-        keyword,
-        role: roleFilter,
-        status: statusFilter,
-        page,
-        pageSize: 20,
-      })
-      setUsers(res.data.items)
-      setTotalItems(res.data.totalItems)
-    } catch {
-      // ignore
-    } finally {
-      setIsLoading(false)
-    }
-  }, [keyword, roleFilter, statusFilter, page])
-
-  useEffect(() => {
-    let active = true
-    usersService
-      .getUsers({
-        keyword,
-        role: roleFilter,
-        status: statusFilter,
-        page,
-        pageSize: 20,
-      })
-      .then((res) => {
-        if (active) {
-          setUsers(res.data.items)
-          setTotalItems(res.data.totalItems)
-        }
-      })
-      .catch(() => {
-        // ignore
-      })
-    return () => {
-      active = false
-    }
-  }, [keyword, roleFilter, statusFilter, page])
+  const listParams = { keyword, role: roleFilter, status: statusFilter, page, pageSize: PAGE_SIZE }
+  const listQuery = useQuery({
+    queryKey: queryKeys.users.list(listParams),
+    queryFn: () => usersService.getUsers(listParams),
+  })
+  const summaryQuery = useQuery({
+    queryKey: queryKeys.users.summary,
+    queryFn: () => usersService.getSummary(),
+  })
+  const users = listQuery.data?.data.items ?? []
+  const totalItems = listQuery.data?.data.totalItems ?? 0
+  const summary = summaryQuery.data?.data
+  const isLoading = listQuery.isFetching || summaryQuery.isFetching
+  const fetchUsers = () => void queryClient.invalidateQueries({ queryKey: queryKeys.users.all })
+  const roleTotal = ROLE_SEGMENTS.reduce((n, r) => n + (summary?.byRole[r.code] ?? 0), 0)
 
   const handleToggleLock = async (user: UserItem) => {
     try {
@@ -113,8 +94,6 @@ export function UsersListPage() {
     toast.success('Đã xuất danh sách nhân sự (CSV)')
   }
 
-  const activeCount = users.filter((u) => u.status === 'ACTIVE').length
-  const lockedCount = users.filter((u) => u.status === 'LOCKED').length
 
   return (
     <div className="space-y-6">
@@ -164,18 +143,18 @@ export function UsersListPage() {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-extrabold text-[#221712]">
-              {Math.max(32, totalItems)}
+              {summary?.totalUsers ?? '—'}
             </span>
             <span className="text-xs text-[#8a7062]">nhân sự</span>
           </div>
           <div className="mt-4 pt-3 border-t border-[#f3e6de] flex items-center gap-4 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
               <span className="size-2 rounded-full bg-emerald-600" />
-              {activeCount} Hoạt động
+              {summary?.activeUsers ?? '—'} Hoạt động
             </span>
             <span className="inline-flex items-center gap-1.5 font-semibold text-red-700">
               <span className="size-2 rounded-full bg-red-600" />
-              {lockedCount} Đã khóa
+              {summary?.lockedUsers ?? '—'} Đã khóa
             </span>
           </div>
         </div>
@@ -189,56 +168,45 @@ export function UsersListPage() {
               <ShieldCheck className="size-4" />
             </div>
           </div>
-          {/* Multi-segment progress bar */}
+          {/* Thanh phân bổ vai trò: độ rộng theo số người thật */}
           <div className="mt-5 h-2.5 w-full rounded-full bg-[#f4eae3] overflow-hidden flex">
-            <div className="h-full bg-[#9f311b] w-[8%]" title="2 ADMIN" />
-            <div className="h-full bg-[#4b6036] w-[16%]" title="5 STORE_MANAGER" />
-            <div className="h-full bg-[#d37b2c] w-[28%]" title="9 INVENTORY" />
-            <div className="h-full bg-[#dfbeaa] w-[48%]" title="16 CASHIER" />
+            {roleTotal > 0 &&
+              ROLE_SEGMENTS.map((r) => (
+                <div
+                  key={r.code}
+                  className="h-full"
+                  style={{ backgroundColor: r.color, width: `${((summary?.byRole[r.code] ?? 0) / roleTotal) * 100}%` }}
+                  title={`${summary?.byRole[r.code] ?? 0} ${r.code}`}
+                />
+              ))}
           </div>
           <div className="mt-4 pt-3 border-t border-[#f3e6de] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5e483d]">
-            <span className="inline-flex items-center gap-1">
-              <span className="size-2 rounded-xs bg-[#9f311b]" />
-              <strong>2</strong> ADMIN
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="size-2 rounded-xs bg-[#4b6036]" />
-              <strong>5</strong> MGR
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="size-2 rounded-xs bg-[#d37b2c]" />
-              <strong>9</strong> INVENTORY
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="size-2 rounded-xs bg-[#dfbeaa]" />
-              <strong>16</strong> CASHIER
-            </span>
+            {ROLE_SEGMENTS.map((r) => (
+              <span key={r.code} className="inline-flex items-center gap-1">
+                <span className="size-2 rounded-xs" style={{ backgroundColor: r.color }} />
+                <strong>{summary ? (summary.byRole[r.code] ?? 0) : '—'}</strong> {r.label}
+              </span>
+            ))}
           </div>
         </div>
 
         <div className="rounded-2xl bg-white border border-[#ead9ce] p-5 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-[#7b6255]">
-              Nhân sự trong ca trực
+              Nhân sự đang mở ca
             </span>
             <div className="size-9 rounded-xl bg-[#f9ece4] text-[#9f432b] grid place-items-center">
               <Clock className="size-4" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="text-3xl font-extrabold text-[#221712]">08</span>
-            <span className="text-xs font-semibold text-emerald-700">
-              Đang online
-            </span>
+            <span className="text-3xl font-extrabold text-[#221712]">{summary?.openShiftCount ?? '—'}</span>
+            <span className="text-xs font-semibold text-emerald-700">Đang mở ca</span>
           </div>
-          <div className="mt-4 pt-3 border-t border-[#f3e6de] flex items-center justify-between text-xs text-[#6e564a]">
-            <span>
-              Ca sáng: <strong className="text-[#221712]">4 NV</strong>
-            </span>
-            <span className="text-[#d4bfb2]">•</span>
-            <span>
-              Ca chiều: <strong className="text-[#221712]">4 NV</strong>
-            </span>
+          <div className="mt-4 pt-3 border-t border-[#f3e6de] text-xs text-[#6e564a] truncate">
+            {summary && summary.openShifts.length > 0
+              ? summary.openShifts.map((s) => `${s.fullName} (từ ${s.openedAt.slice(11, 16)})`).join(', ')
+              : 'Chưa có thu ngân nào mở ca'}
           </div>
         </div>
       </div>
@@ -292,6 +260,7 @@ export function UsersListPage() {
             type="button"
             onClick={fetchUsers}
             title="Làm mới danh sách"
+            aria-label="Làm mới danh sách"
             className="rounded-2xl bg-white border border-[#ead9ce] p-2.5 text-[#6e5549] hover:bg-[#faf3ee] cursor-pointer"
           >
             <RefreshCw className={`size-4 ${isLoading ? 'animate-spin' : ''}`} />
@@ -308,12 +277,6 @@ export function UsersListPage() {
             </h2>
             <span className="px-2.5 py-0.5 rounded-full bg-[#fbeae2] text-[#9f432b] text-[11px] font-bold">
               {totalItems} hồ sơ
-            </span>
-          </div>
-          <div className="text-xs text-[#7d6558]">
-            Sắp xếp:{' '}
-            <span className="font-semibold text-[#9f432b]">
-              Ca trực gần nhất ▾
             </span>
           </div>
         </div>
@@ -420,13 +383,13 @@ export function UsersListPage() {
 
                     <td className="whitespace-nowrap px-4 py-3">
                       <p className="font-medium text-ink">
-                        {staff.lastLoginAt || 'Hôm nay 08:00'}
+                        {staff.lastLoginAt ? formatAnyDateTime(staff.lastLoginAt) : 'Chưa đăng nhập'}
                       </p>
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
-                        {!isLocked && (
+                        {staff.currentShiftLabel && (
                           <span className="size-1.5 rounded-full bg-accent-bright" />
                         )}
-                        <span>{staff.currentShiftLabel}</span>
+                        <span>{staff.currentShiftLabel ?? 'Không trong ca'}</span>
                       </p>
                     </td>
 
@@ -489,45 +452,7 @@ export function UsersListPage() {
           </table>
         </div>
 
-        {/* Pagination Footer */}
-        <div className="px-6 py-4 bg-[#fdfaf8] border-t border-[#f1e4dc] flex flex-wrap items-center justify-between gap-3 text-xs text-[#7e6659]">
-          <p>
-            Hiển thị <strong>1 – {users.length}</strong> trên tổng số{' '}
-            <strong>{Math.max(users.length, totalItems)}</strong> nhân sự
-          </p>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="size-8 rounded-lg border border-[#e5d5cb] grid place-items-center text-[#6d5549] disabled:opacity-40 hover:bg-white cursor-pointer"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
-            {[1, 2, 3].map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPage(p)}
-                className={`size-8 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  page === p
-                    ? 'bg-[#9f432b] text-white shadow-xs'
-                    : 'border border-[#e5d5cb] bg-white text-[#5d463b] hover:bg-[#faf3ee]'
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setPage((p) => p + 1)}
-              className="size-8 rounded-lg border border-[#e5d5cb] grid place-items-center text-[#6d5549] hover:bg-white cursor-pointer"
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
-        </div>
+        <Pagination page={page} pageSize={PAGE_SIZE} totalItems={totalItems} onPageChange={setPage} unit="nhân sự" />
       </div>
 
       <CreateUserModal

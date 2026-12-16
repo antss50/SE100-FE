@@ -3,6 +3,7 @@ import type {
   ApiSuccessResponse,
   CreateCustomerRequest,
   CustomerItem,
+  CustomerSummary,
   GetCustomersParams,
   PaginatedData,
 } from '../types/api'
@@ -20,6 +21,11 @@ export const customersService = {
     params: GetCustomersParams & { phone?: string } = {}
   ): Promise<ApiSuccessResponse<PaginatedData<CustomerItem>>> {
     return apiRequest<PaginatedData<CustomerItem>>(`/customers${toQueryString(params)}`, { method: 'GET' })
+  },
+
+  /** CUS-01: GET /customers/summary — số liệu cho các thẻ tổng quan. */
+  getSummary(): Promise<ApiSuccessResponse<CustomerSummary>> {
+    return apiRequest<CustomerSummary>('/customers/summary', { method: 'GET' })
   },
 
   /** CUS-01: tìm khách theo đúng số điện thoại (GET /customers?phone=). */

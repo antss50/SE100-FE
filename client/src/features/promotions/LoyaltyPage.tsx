@@ -5,7 +5,6 @@ import {
   Calendar,
   CheckCircle2,
   Crown,
-  Gift,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -239,12 +238,6 @@ export function LoyaltyPage() {
 
             <ul className="mt-5 space-y-3 text-xs text-[#4b372e]">
               <li className="flex items-start gap-2.5">
-                <Gift className="size-4 text-[#9a462d] shrink-0 mt-0.5" />
-                <span>
-                  Voucher sinh nhật <strong>50.000 đ</strong>
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
                 <RefreshCw className="size-4 text-[#9a462d] shrink-0 mt-0.5" />
                 <span>Đổi trả theo tiêu chuẩn (3 ngày)</span>
               </li>
@@ -289,12 +282,6 @@ export function LoyaltyPage() {
             </div>
 
             <ul className="mt-5 space-y-3 text-xs text-[#4b372e]">
-              <li className="flex items-start gap-2.5">
-                <Gift className="size-4 text-[#9a462d] shrink-0 mt-0.5" />
-                <span>
-                  Giảm <strong>5%</strong> đơn hàng trong tháng sinh nhật
-                </span>
-              </li>
               <li className="flex items-start gap-2.5">
                 <RefreshCw className="size-4 text-[#9a462d] shrink-0 mt-0.5" />
                 <span>
@@ -348,12 +335,6 @@ export function LoyaltyPage() {
             </div>
 
             <ul className="mt-5 space-y-3 text-xs text-[#4b372e]">
-              <li className="flex items-start gap-2.5">
-                <Gift className="size-4 text-[#9a462d] shrink-0 mt-0.5" />
-                <span>
-                  Giảm <strong>10%</strong> hóa đơn tháng sinh nhật
-                </span>
-              </li>
               <li className="flex items-start gap-2.5">
                 <Sparkles className="size-4 text-[#9a462d] shrink-0 mt-0.5" />
                 <span>
