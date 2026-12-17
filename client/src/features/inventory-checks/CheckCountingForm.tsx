@@ -5,7 +5,8 @@ import { Button, ConfirmDialog, NumberInput, cn, groupRowsByKey, toast } from '.
 import { queryKeys } from '../../lib/query-keys'
 import { inventoryChecksService } from '../../services/inventory-checks.service'
 import { stockService } from '../../services/stock.service'
-import type { InventoryCheckDetail } from '../../types/inventory'
+import type { InventoryCheckDetail, InventoryCheckLine } from '../../types/inventory'
+import type { StockBatchItem } from '../../types/stock'
 import { getErrorMessage } from '../../utils/error'
 import { formatDate, formatNumber } from '../../utils/format'
 
@@ -20,6 +21,9 @@ const parseCount = (value: string): number | null => {
   return Number.isInteger(n) && n >= 0 ? n : null
 }
 
+const batchDisplayQty = (batch: StockBatchItem): number =>
+  batch.onHandQty !== undefined ? batch.onHandQty - batch.warehouseQty : batch.displayQty
+
 /** Nhân viên kho được phân công nhập số lượng thực tế và ghi chú, bấm Hoàn tất kiểm kê (không cần bước duyệt). */
 export function CheckCountingForm({ check }: { check: InventoryCheckDetail }) {
   const queryClient = useQueryClient()
@@ -28,23 +32,56 @@ export function CheckCountingForm({ check }: { check: InventoryCheckDetail }) {
   )
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
-  const [allocations, setAllocations] = useState<Record<number, string>>({})
+  const [lotCounts, setLotCounts] = useState<Record<number, string>>({})
   const batches = useQuery({ queryKey: queryKeys.stock.batches({ check: check.id, pageSize: 1000 }), queryFn: () => stockService.batches({ pageSize: 1000 }), enabled: check.checkType === 'DISPLAY' })
   const [completeOpen, setCompleteOpen] = useState(false)
 
+  const getLotInputValue = (batch: StockBatchItem, line: InventoryCheckLine): string => {
+    if (lotCounts[batch.id] !== undefined) return lotCounts[batch.id]
+    const saved = line.verifiedLots?.find((lot) => lot.batchId === batch.id)
+    return String(batchDisplayQty(batch) + (saved?.quantityChange ?? 0))
+  }
+
+  const getLineLots = (productId: number) =>
+    (batches.data?.data.items ?? []).filter((batch) => batch.productId === productId)
+
   const payload = () => ({
-    lines: check.lines.map((l) => ({ lineId: l.id, countedQty: parseCount(entries[l.id].counted), note: entries[l.id].note,
-      verifiedLots: check.checkType === 'DISPLAY' ? (batches.data?.data.items ?? []).filter((batch) => batch.productId === l.productId).map((batch) => ({ batchId: batch.id, quantityChange: Number(allocations[batch.id] || 0) })).filter((lot) => lot.quantityChange !== 0) : undefined,
-    })),
+    lines: check.lines.map((l) => {
+      const counted = parseCount(entries[l.id].counted)
+      const diff = counted === null ? 0 : counted - l.snapshotQty
+      return {
+        lineId: l.id,
+        countedQty: counted,
+        note: entries[l.id].note,
+        verifiedLots:
+          check.checkType === 'DISPLAY' && diff !== 0
+            ? getLineLots(l.productId)
+              .map((batch) => {
+                const actual = parseCount(getLotInputValue(batch, l))
+                return { batchId: batch.id, quantityChange: actual === null ? 0 : actual - batchDisplayQty(batch) }
+              })
+              .filter((lot) => lot.quantityChange !== 0)
+            : undefined,
+      }
+    }),
   })
   const filled = check.lines.filter((l) => parseCount(entries[l.id].counted) !== null).length
   const verified = check.checkType !== 'DISPLAY' || check.lines.every((line) => {
     const counted = parseCount(entries[line.id].counted)
     if (counted === null) return false
-    const lots = (batches.data?.data.items ?? []).filter((batch) => batch.productId === line.productId)
-    return lots.reduce((sum, batch) => sum + Number(allocations[batch.id] || 0), 0) === counted - line.snapshotQty && lots.every((batch) => allocations[batch.id] === undefined || Number.isInteger(Number(allocations[batch.id])))
+    const diff = counted - line.snapshotQty
+    if (diff === 0) return true
+    const lots = getLineLots(line.productId)
+    if (lots.length === 0) return false
+    let totalChange = 0
+    for (const batch of lots) {
+      const actual = parseCount(getLotInputValue(batch, line))
+      if (actual === null) return false
+      totalChange += actual - batchDisplayQty(batch)
+    }
+    return totalChange === diff
   })
-  const complete = filled === check.lines.length && verified
+  const complete = check.lines.length > 0 && filled === check.lines.length && verified
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.inventoryChecks.all })
     void queryClient.invalidateQueries({ queryKey: queryKeys.stock.all })
@@ -177,7 +214,78 @@ export function CheckCountingForm({ check }: { check: InventoryCheckDetail }) {
       {check.checkType === 'DISPLAY' && check.lines.map((line) => {
         const counted = parseCount(entries[line.id].counted)
         const diff = counted === null ? 0 : counted - line.snapshotQty
-        return diff === 0 ? null : <div key={line.id} className="border-t border-line p-4 text-sm"><h3 className="font-semibold">Xác minh lô: {line.sku} · chênh lệch {diff > 0 ? '+' : ''}{diff}</h3><p className="text-xs text-muted">Phân bổ chênh lệch vào các lô trưng bày trước khi hoàn tất.</p><div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{(batches.data?.data.items ?? []).filter((batch) => batch.productId === line.productId).map((batch) => <label key={batch.id} className="text-xs">{batch.lotCode} · trên kệ {batch.displayQty}<input type="number" step="1" value={allocations[batch.id] ?? ''} onChange={(event) => setAllocations((current) => ({ ...current, [batch.id]: event.target.value }))} className="mt-1 w-full rounded-lg border border-line px-2 py-1.5 text-sm" placeholder="0" /></label>)}</div></div>
+        if (diff === 0 || counted === null) return null
+        const lots = getLineLots(line.productId)
+        const parsedLots = lots.map((batch) => {
+          const systemQty = batchDisplayQty(batch)
+          const raw = getLotInputValue(batch, line)
+          const actual = parseCount(raw)
+          const lotDiff = actual === null ? null : actual - systemQty
+          return { batch, systemQty, raw, actual, lotDiff }
+        })
+        const allValid = parsedLots.length > 0 && parsedLots.every((item) => item.actual !== null)
+        const totalActual = parsedLots.reduce((sum, item) => sum + (item.actual ?? 0), 0)
+        const totalChange = parsedLots.reduce((sum, item) => sum + (item.lotDiff ?? 0), 0)
+        const matched = allValid && totalChange === diff
+        const remaining = diff - totalChange
+
+        return (
+          <div key={line.id} className="border-t border-line bg-card/40 p-4 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-semibold text-ink">
+                  Xác minh theo lô: {line.productName} ({line.sku})
+                </h3>
+                <p className="text-xs text-muted">
+                  Nhập <strong>SL thực tế trên kệ</strong> của từng lô.
+                </p>
+              </div>
+              <span
+                className={cn(
+                  'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold',
+                  matched ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'
+                )}
+              >
+                {matched
+                  ? `Đã khớp (${formatNumber(totalActual)}/${formatNumber(counted)})`
+                  : `Tổng các lô: ${formatNumber(totalActual)}/${formatNumber(counted)} · còn ${remaining > 0 ? `+${remaining}` : remaining}`}
+              </span>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {parsedLots.map(({ batch, systemQty, raw, lotDiff }) => (
+                <label
+                  key={batch.id}
+                  className="rounded-xl border border-line bg-white p-3 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-semibold text-ink">{batch.lotCode}</span>
+                    <span className="text-muted">Hệ thống: {formatNumber(systemQty)}</span>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <NumberInput
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      aria-label={`SL thực tế trên kệ lô ${batch.lotCode}`}
+                      value={raw}
+                      onChange={(event) => setLotCounts((current) => ({ ...current, [batch.id]: event.target.value }))}
+                      className="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-sm font-medium text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+                    />
+                    <span
+                      className={cn(
+                        'shrink-0 text-xs font-semibold tabular-nums',
+                        lotDiff === null || lotDiff === 0 ? 'text-muted' : lotDiff < 0 ? 'text-danger' : 'text-success'
+                      )}
+                    >
+                      {lotDiff === null ? '—' : lotDiff === 0 ? 'Khớp' : lotDiff > 0 ? `+${lotDiff}` : lotDiff}
+                    </span>
+                  </div>
+                </label>
+              ))}
+            </div>
+          </div>
+        )
       })}
       <p className="border-t border-line p-4 text-xs text-muted">
         Chênh lệch = số thực tế − tồn đã chụp. Ô để trống là chưa nhập (không tính là 0 hay chênh lệch âm); số 0 là kết quả đếm hợp lệ.

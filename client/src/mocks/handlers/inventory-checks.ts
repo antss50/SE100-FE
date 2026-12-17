@@ -334,6 +334,9 @@ export const inventoryCheckRoutes: MockRoute[] = [
     handler: ({ db, params, body, user }) => {
       const input = parseBody(countsSchema, body)
       const check = findCheck(db, params.id)
+      if (check.recordType === 'SCHEDULE') {
+        throw new MockHttpError(422, 'STK_CHECK_REQUIRED', 'Chỉ nhập kết quả trên phiếu kiểm kê, không phải lịch kiểm kê')
+      }
       assertStatus(check, ['IN_PROGRESS'], 'STK_CHECK_NOT_IN_PROGRESS', 'Phiếu không còn ở trạng thái đang kiểm')
       assertAssignedInventoryStaff(check, user?.id)
       for (const entry of input.lines) {
@@ -353,6 +356,9 @@ export const inventoryCheckRoutes: MockRoute[] = [
     permission: 'STOCK_CHECK_CREATE',
     handler: ({ db, params, body, now, user }) => {
       const check = findCheck(db, params.id)
+      if (check.recordType === 'SCHEDULE') {
+        throw new MockHttpError(422, 'STK_CHECK_REQUIRED', 'Chỉ hoàn tất trên phiếu kiểm kê, không phải lịch kiểm kê')
+      }
       assertStatus(check, ['IN_PROGRESS'], 'STK_CHECK_NOT_IN_PROGRESS', 'Phiếu không còn ở trạng thái đang kiểm')
       assertAssignedInventoryStaff(check, user?.id)
       const submittedLines = body !== undefined && body !== null ? parseBody(countsSchema, body).lines : []
@@ -380,7 +386,10 @@ export const inventoryCheckRoutes: MockRoute[] = [
       if (check.differenceLineCount === 0) {
         unlockBatches(db, check.id)
         check.status = 'NO_DIFFERENCE'
-        if (schedule) schedule.status = 'COMPLETED'
+        if (schedule) {
+          schedule.status = 'COMPLETED'
+          schedule.submittedAt = check.submittedAt
+        }
         db.touch('inventoryChecks')
         return ok(check, 'Không có chênh lệch, phiếu kiểm kê đã hoàn tất')
       }
@@ -409,7 +418,10 @@ export const inventoryCheckRoutes: MockRoute[] = [
         }
         unlockBatches(db, check.id)
         check.status = 'COMPLETED'
-        if (schedule) schedule.status = 'COMPLETED'
+        if (schedule) {
+          schedule.status = 'COMPLETED'
+          schedule.submittedAt = check.submittedAt
+        }
         db.touch('inventoryChecks')
         return ok(check, 'Đã hoàn tất kiểm kê trưng bày và điều chỉnh tồn')
       }
@@ -429,7 +441,10 @@ export const inventoryCheckRoutes: MockRoute[] = [
         })
       }
       check.status = 'COMPLETED'
-      if (schedule) schedule.status = 'COMPLETED'
+      if (schedule) {
+        schedule.status = 'COMPLETED'
+        schedule.submittedAt = check.submittedAt
+      }
       check.approvedBy = user?.id ?? null
       check.approvedByName = user?.fullName ?? null
       check.approvedAt = toIsoLocal(now)

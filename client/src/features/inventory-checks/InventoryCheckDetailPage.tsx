@@ -130,7 +130,7 @@ export function InventoryCheckDetailPage() {
   ]
 
   const isAssignedStaff = !check.assignedTo || currentUserId === check.assignedTo
-  const counting = check.status === 'IN_PROGRESS' && canCountPermission && isAssignedStaff
+  const counting = check.recordType !== 'SCHEDULE' && check.status === 'IN_PROGRESS' && canCountPermission && isAssignedStaff
   const history = historyQuery.data?.data ?? []
   const historyReady = historyQuery.isSuccess
   const canStart = check.recordType === 'SCHEDULE' && check.status === 'SCHEDULED' && canCountPermission && isAssignedStaff && historyReady && history.every((item) => item.status === 'CANCELLED')
@@ -192,9 +192,11 @@ export function InventoryCheckDetailPage() {
         <div className="flex gap-2 rounded-xl border border-info/30 bg-info-soft p-3 text-sm text-info">
           <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
-            {counting
-              ? `${check.lineCount} dòng đang kiểm. Vui lòng nhập số lượng thực tế và ghi chú, sau đó bấm Hoàn tất kiểm kê.`
-              : `Phiếu đang được phân công cho nhân viên ${check.assignedToName ?? 'kho'} thực hiện kiểm kê (chụp tồn lúc ${formatDateTime(check.snapshotAt)}).`}
+            {check.recordType === 'SCHEDULE'
+              ? `Lịch kiểm kê đang được nhân viên ${check.assignedToName ?? 'kho'} thực hiện. Mở phiếu kiểm kê ở mục trên để xem hoặc tiếp tục nhập số lượng.`
+              : counting
+                ? `${check.lineCount} dòng đang kiểm. Vui lòng nhập số lượng thực tế và ghi chú, sau đó bấm Hoàn tất kiểm kê.`
+                : `Phiếu đang được phân công cho nhân viên ${check.assignedToName ?? 'kho'} thực hiện kiểm kê (chụp tồn lúc ${formatDateTime(check.snapshotAt)}).`}
           </span>
         </div>
       )}
