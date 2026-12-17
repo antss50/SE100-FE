@@ -72,6 +72,11 @@ type PaginatedData<T> = { items: T[]; page: number; pageSize: number; totalItems
 ### `GET /users/me`
 - **Quyền:** đã đăng nhập · **Response 200:** `AuthUser`
 
+### `GET /users/summary` — AUTH-04
+- **Quyền:** `USER_MANAGE`
+- **Response 200:** `UsersSummary` = `{ totalUsers, activeUsers, lockedUsers, byRole: { ADMIN, STORE_MANAGER, INVENTORY_STAFF, CASHIER }, openShiftCount, openShifts: [{ userId, employeeCode, fullName, openedAt }] }`
+- `GET /users` trả thêm `currentShiftLabel` ("Đang mở ca từ HH:mm") cho người đang có ca OPEN. `GET /users/{idOrCode}` trả thêm `monthlyNetRevenue, monthlyCompletedOrders, monthlyReturnOrders, returnRatePercent, weeklyRevenue[{ day, date, amount, isPeak }]` (tháng hiện tại, doanh thu trước làm tròn). Không có `isOnline`, `lastLoginDevice`
+
 ### `GET /users` — AUTH-04
 - **Quyền:** `USER_MANAGE`
 - **Query:** `keyword` (họ tên, mã NV, username, email, SĐT), `role`, `status` (`ACTIVE`/`LOCKED`), `page`, `pageSize`
@@ -195,6 +200,10 @@ type PaginatedData<T> = { items: T[]; page: number; pageSize: number; totalItems
 - **Quyền:** `CUSTOMER_VIEW`
 - **Query:** `keyword` (mã, SĐT, tên, email), `phone` (khớp đúng SĐT, dùng kiểm trùng), `tierId`, `status`, `sortBy` (mặc định chi tiêu giảm dần, `SPENT_ASC`, `POINTS_DESC`), `page`, `pageSize`
 - **Response 200:** `PaginatedData<CustomerItem>`
+
+### `GET /customers/summary` — CUS-01
+- **Quyền:** `CUSTOMER_VIEW`
+- **Response 200:** `CustomerSummary` = `{ totalCustomers, newThisMonth, growthPercent (so với đầu tháng, null nếu đầu tháng chưa có khách), vipCustomers (GOLD + DIAMOND), totalRewardPoints (khách ACTIVE), rewardPointsValue, inactiveCustomers }`. Thêm `netRevenue30Days, vipNetRevenue30Days, vipRevenueSharePercent` (doanh thu trước làm tròn, 30 ngày) **chỉ khi** người gọi có `REPORT_REVENUE`; thu ngân không có 3 khóa này
 
 ### `GET /customers/{customerCode}` — CUS-01
 - **Quyền:** `CUSTOMER_VIEW` · **Response 200:** `CustomerItem` · **Lỗi:** `404 CUS_NOT_FOUND`

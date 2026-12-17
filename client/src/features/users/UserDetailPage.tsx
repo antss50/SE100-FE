@@ -19,21 +19,45 @@ import {
   TrendingUp,
   Unlock,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuthStore, useUiStore } from '../../app/store'
+import { useCan } from '../../app/usePermission'
 import { ApiClientError } from '../../lib/api-client'
+import { queryKeys } from '../../lib/query-keys'
+import { auditService } from '../../services/audit.service'
 import { usersService } from '../../services/users.service'
 import type { UserItem } from '../../types/api'
-import { formatNumber, getInitials, getRoleBadgeMeta } from '../../utils/format'
+import type { AuditLogRecord } from '../../types/reports'
+import { formatAnyDateTime, formatCurrency, formatNumber, getInitials, getRoleBadgeMeta } from '../../utils/format'
 import { toast } from '../../components/ui'
+
+type LogCategory = 'LOGIN' | 'PASSWORD' | 'OVERRIDE_FEFO' | 'DISCARD_APPROVAL' | 'OTHER'
+
+/** Nhóm hành động nhật ký để lọc theo các nút ở tab "Nhật ký hoạt động". */
+function logCategory(action: string): LogCategory {
+  if (action === 'LOGIN' || action === 'LOGOUT' || action === 'LOGIN_FAILED') return 'LOGIN'
+  if (/PASSWORD|LOCK_USER|UNLOCK_USER/.test(action)) return 'PASSWORD'
+  if (action === 'OVERRIDE_FEFO') return 'OVERRIDE_FEFO'
+  if (/DISPOSAL/.test(action)) return 'DISCARD_APPROVAL'
+  return 'OTHER'
+}
+
+const logSeverity = (log: AuditLogRecord): 'normal' | 'warning' | 'success' =>
+  /FAILED|OVERRIDE|LOCK_USER|REJECT/.test(log.action) ? 'warning' : /APPROVE|CONFIRM/.test(log.action) ? 'success' : 'normal'
 
 export function UserDetailPage() {
   const { userId } = useParams<{ userId: string }>()
   const openChangePassword = useUiStore((s) => s.openChangePassword)
   const currentUserId = useAuthStore((s) => s.user?.id)
 
-  const [staff, setStaff] = useState<UserItem | null>(null)
+  const queryClient = useQueryClient()
+  const [monthLabel] = useState(() => {
+    const d = new Date()
+    return `Tháng ${d.getMonth() + 1}/${d.getFullYear()}`
+  })
+  const canViewAudit = useCan('AUDIT_LOG_VIEW')
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'LOGS'>('OVERVIEW')
   const [eventFilter, setEventFilter] = useState<string>('ALL')
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -41,19 +65,38 @@ export function UserDetailPage() {
   const [editEmail, setEditEmail] = useState('')
   const [editPhone, setEditPhone] = useState('')
 
-  useEffect(() => {
-    usersService.getUserById(userId || 'NV0003').then((data) => {
-      setStaff(data)
-      setEditFullName(data.fullName)
-      setEditEmail(data.email)
-      setEditPhone(data.phoneNumber)
-    })
-  }, [userId])
+  const detailKey = queryKeys.users.detail(userId ?? '')
+  const staffQuery = useQuery({
+    queryKey: detailKey,
+    queryFn: () => usersService.getUserById(userId ?? ''),
+    enabled: Boolean(userId),
+    retry: false,
+  })
+  const staff = staffQuery.data ?? null
+  const logsQuery = useQuery({
+    queryKey: queryKeys.audit.list({ userId: staff?.id, pageSize: 50 }),
+    queryFn: () => auditService.list({ userId: staff?.id, pageSize: 50 }),
+    enabled: canViewAudit && staff !== null,
+  })
+  const setStaff = (updated: UserItem) => {
+    queryClient.setQueryData(detailKey, { ...staff, ...updated })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.users.all })
+  }
 
   if (!staff) {
+    const failed = !userId || staffQuery.isError
     return (
       <div className="p-8 text-center text-xs text-[#8a7062]">
-        Đang tải hồ sơ hoạt động nhân viên...
+        {failed ? (
+          <>
+            Không tìm thấy nhân viên {userId ?? ''}.{' '}
+            <Link to="/users" className="font-semibold text-[#9f432b] hover:underline">
+              Quay lại danh sách
+            </Link>
+          </>
+        ) : (
+          'Đang tải hồ sơ hoạt động nhân viên...'
+        )}
       </div>
     )
   }
@@ -78,6 +121,14 @@ export function UserDetailPage() {
     }
   }
 
+  function openEdit() {
+    if (!staff) return
+    setEditFullName(staff.fullName)
+    setEditEmail(staff.email)
+    setEditPhone(staff.phoneNumber)
+    setIsEditOpen(true)
+  }
+
   const handleSaveProfile = async () => {
     const updated = await usersService.updateUserProfile(staff.id, {
       fullName: editFullName,
@@ -89,21 +140,21 @@ export function UserDetailPage() {
     toast.success('Đã cập nhật thông tin hồ sơ nhân viên')
   }
 
-  const weeklyChart = staff.weeklyRevenue || [
-    { day: 'T2', amount: 15200000 },
-    { day: 'T3', amount: 21400000 },
-    { day: 'T4', amount: 18900000 },
-    { day: 'T5', amount: 17100000 },
-    { day: 'T6', amount: 29800000, isPeak: true },
-    { day: 'T7', amount: 32180000, isPeak: true },
-    { day: 'CN', amount: 6940000 },
-  ]
+  const weeklyChart = staff.weeklyRevenue ?? []
   const maxDayAmount = Math.max(...weeklyChart.map((d) => d.amount), 1)
+  const peakDay = weeklyChart.find((d) => d.isPeak)
+  const weekAverage = weeklyChart.length ? Math.round(weeklyChart.reduce((n, d) => n + d.amount, 0) / weeklyChart.length) : 0
 
-  const logs = (staff.activityLogs || []).filter((item) => {
-    if (eventFilter === 'ALL') return true
-    return item.category === eventFilter
-  })
+  const logs = (logsQuery.data?.data.items ?? [])
+    .filter((log) => eventFilter === 'ALL' || logCategory(log.action) === eventFilter)
+    .map((log) => ({
+      id: String(log.id),
+      title: log.action,
+      highlightCode: log.entityId ? `${log.entityType ?? ''} #${log.entityId}` : undefined,
+      description: log.details?.note ?? `Phân hệ ${log.module}`,
+      timestamp: formatAnyDateTime(log.createdAt),
+      severity: logSeverity(log),
+    }))
 
   return (
     <div className="space-y-5">
@@ -220,7 +271,7 @@ export function UserDetailPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setIsEditOpen(true)}
+              onClick={() => openEdit()}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#9f432b] hover:bg-[#863520] text-white px-4 py-2.5 text-xs font-semibold transition cursor-pointer"
             >
               <Edit3 className="size-3.5" />
@@ -292,7 +343,7 @@ export function UserDetailPage() {
               </button>
             </div>
             <span className="text-xs font-mono font-semibold text-[#6b5346]">
-              Tháng 10/2026
+              {monthLabel}
             </span>
           </div>
 
@@ -306,7 +357,7 @@ export function UserDetailPage() {
                     <FileText className="size-4 text-[#9f432b]" />
                   </div>
                   <p className="mt-2 font-mono text-xl font-extrabold text-[#221712]">
-                    {formatNumber(staff.monthlyNetRevenue ?? 148520000)}{' '}
+                    {formatNumber(staff.monthlyNetRevenue ?? 0)}{' '}
                     <span className="text-xs font-semibold">đ</span>
                   </p>
                   <p className="mt-2 pt-2 border-t border-[#f2e5dc] text-[11px] text-[#8b7265]">
@@ -320,11 +371,11 @@ export function UserDetailPage() {
                     <FileText className="size-4 text-[#9f432b]" />
                   </div>
                   <p className="mt-2 font-mono text-xl font-extrabold text-[#221712]">
-                    {staff.monthlyCompletedOrders ?? 218}{' '}
+                    {staff.monthlyCompletedOrders ?? 0}{' '}
                     <span className="text-xs font-semibold">đơn</span>
                   </p>
                   <p className="mt-2 pt-2 border-t border-[#f2e5dc] text-[11px] font-medium text-emerald-700">
-                    Xử lý thanh toán nhanh tại quầy
+                    Đơn bán do nhân viên này thu tiền
                   </p>
                 </div>
 
@@ -334,12 +385,11 @@ export function UserDetailPage() {
                     <RotateCcw className="size-4 text-[#9f432b]" />
                   </div>
                   <p className="mt-2 font-mono text-xl font-extrabold text-[#221712]">
-                    {staff.monthlyReturnOrders ?? 4}{' '}
+                    {staff.monthlyReturnOrders ?? 0}{' '}
                     <span className="text-xs font-semibold">phiếu</span>
                   </p>
                   <p className="mt-2 pt-2 border-t border-[#f2e5dc] text-[11px] text-[#8b7265]">
-                    Tỷ lệ trả <strong>{staff.returnRatePercent ?? 1.8}%</strong>{' '}
-                    (Trong hạn mức cho phép)
+                    Tỷ lệ trả <strong>{staff.returnRatePercent ?? 0}%</strong> trên số đơn trong tháng
                   </p>
                 </div>
               </div>
@@ -356,7 +406,7 @@ export function UserDetailPage() {
                     </p>
                   </div>
                   <span className="text-xs font-mono text-[#7c6356]">
-                    Tuần 42
+                    {weeklyChart.length ? `${weeklyChart[0].date ?? ''} → ${weeklyChart.at(-1)?.date ?? ''}` : ''}
                   </span>
                 </div>
 
@@ -368,7 +418,7 @@ export function UserDetailPage() {
                     )
                     return (
                       <div
-                        key={item.day}
+                        key={item.date ?? item.day}
                         className="flex-1 flex flex-col items-center gap-2 h-full justify-end"
                       >
                         <div
@@ -396,9 +446,11 @@ export function UserDetailPage() {
 
                 <div className="mt-4 pt-3 border-t border-[#f3e6de] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#866d60]">
                   <span>
-                    * Đỉnh điểm doanh thu rơi vào Thứ 7 (32.180.000 đ)
+                    {peakDay
+                      ? `* Cao nhất vào ${peakDay.day} (${formatCurrency(peakDay.amount)})`
+                      : '* Chưa có doanh thu trong 7 ngày'}
                   </span>
-                  <span className="font-mono">TB ngày: 21.217.000 đ</span>
+                  <span className="font-mono">TB ngày: {formatCurrency(weekAverage)}</span>
                 </div>
               </div>
             </>
@@ -430,6 +482,15 @@ export function UserDetailPage() {
             </div>
 
             <div className="space-y-3">
+              {logs.length === 0 && (
+                <p className="rounded-2xl border border-dashed border-[#ead9ce] p-4 text-center text-xs text-[#8a7062]">
+                  {!canViewAudit
+                    ? 'Bạn không có quyền xem nhật ký hệ thống.'
+                    : logsQuery.isPending
+                      ? 'Đang tải nhật ký…'
+                      : 'Chưa có hoạt động nào được ghi nhận.'}
+                </p>
+              )}
               {logs.map((log) => {
                 const isWarning = log.severity === 'warning'
                 return (
@@ -504,12 +565,12 @@ export function UserDetailPage() {
               <div className="flex items-center justify-between">
                 <span className="text-[#785f52]">Lần đăng nhập gần nhất</span>
                 <span className="font-mono font-bold text-[#221712]">
-                  08:02:15
+                  {staff.lastLoginAt ? formatAnyDateTime(staff.lastLoginAt) : 'Chưa đăng nhập'}
                 </span>
               </div>
-              <p className="mt-1 text-[11px] text-[#8d7467]">
-                {staff.lastLoginAt} · {staff.lastLoginDevice}
-              </p>
+              {staff.currentShiftLabel && (
+                <p className="mt-1 text-[11px] text-[#8d7467]">{staff.currentShiftLabel}</p>
+              )}
             </div>
 
             <div className="rounded-2xl border border-[#efe2d9] p-3.5 flex items-center justify-between text-xs">

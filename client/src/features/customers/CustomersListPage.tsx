@@ -1,7 +1,6 @@
+import { useQuery } from '@tanstack/react-query'
 import {
   Award,
-  ChevronLeft,
-  ChevronRight,
   Download,
   Gift,
   Plus,
@@ -10,10 +9,12 @@ import {
   UserMinus,
   Users,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useCan } from '../../app/usePermission'
+import { Pagination } from '../../components/ui'
+import { queryKeys } from '../../lib/query-keys'
 import { customersService } from '../../services/customers.service'
-import type { CustomerItem } from '../../types/api'
 import {
   formatCurrency,
   formatNumber,
@@ -21,61 +22,47 @@ import {
   getTierBadgeStyle,
 } from '../../utils/format'
 
+const PAGE_SIZE = 20
+
+/** Số liệu thẻ tổng quan: hiện "—" khi chưa tải xong. */
+const statText = (value: number | undefined) => (value === undefined ? '—' : formatNumber(value))
+
 export function CustomersListPage() {
-  const [customers, setCustomers] = useState<CustomerItem[]>([])
-  const [totalItems, setTotalItems] = useState(0)
   const [keyword, setKeyword] = useState('')
   const [tierId, setTierId] = useState<number | undefined>(undefined)
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [sortBy, setSortBy] = useState('SPENT_DESC')
   const [page, setPage] = useState(1)
-  const [isLoading, setIsLoading] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const canSeeRevenue = useCan('REPORT_REVENUE')
 
-  const fetchCustomers = useCallback(async () => {
-    setIsLoading(true)
-    try {
-      const res = await customersService.getCustomers({
-        keyword,
-        tierId,
-        status: statusFilter,
-        sortBy,
-        page,
-        pageSize: 20,
-      })
-      setCustomers(res.data.items)
-      setTotalItems(res.data.totalItems)
-    } catch {
-      // ignore
-    } finally {
-      setIsLoading(false)
-    }
-  }, [keyword, tierId, statusFilter, sortBy, page])
-
-  useEffect(() => {
-    let active = true
-    customersService
-      .getCustomers({
-        keyword,
-        tierId,
-        status: statusFilter,
-        sortBy,
-        page,
-        pageSize: 20,
-      })
-      .then((res) => {
-        if (active) {
-          setCustomers(res.data.items)
-          setTotalItems(res.data.totalItems)
-        }
-      })
-      .catch(() => {
-        // ignore
-      })
-    return () => {
-      active = false
-    }
-  }, [keyword, tierId, statusFilter, sortBy, page])
+  const listParams = {
+    keyword,
+    tierId,
+    status: statusFilter === 'ALL' ? undefined : statusFilter,
+    sortBy,
+    page,
+    pageSize: PAGE_SIZE,
+  }
+  const listQuery = useQuery({
+    queryKey: queryKeys.customers.list(listParams),
+    queryFn: () => customersService.getCustomers(listParams),
+  })
+  const summaryQuery = useQuery({
+    queryKey: queryKeys.customers.summary,
+    queryFn: () => customersService.getSummary(),
+  })
+  const customers = listQuery.data?.data.items ?? []
+  const totalItems = listQuery.data?.data.totalItems ?? 0
+  const summary = summaryQuery.data?.data
+  const isLoading = listQuery.isFetching || summaryQuery.isFetching
+  const refresh = () => {
+    void listQuery.refetch()
+    void summaryQuery.refetch()
+  }
+  const updatedAt = listQuery.dataUpdatedAt
+    ? new Date(listQuery.dataUpdatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+    : '—'
 
   // Keyboard shortcut `/` to focus search input (as shown in UI tip banner)
   useEffect(() => {
@@ -154,7 +141,7 @@ export function CustomersListPage() {
                 TỔNG KHÁCH HÀNG
               </p>
               <p className="mt-2 font-mono text-3xl font-extrabold text-[#9a462d]">
-                3,842
+                {statText(summary?.totalCustomers)}
               </p>
             </div>
             <div className="size-11 rounded-2xl bg-[#fbeae2] text-[#9a462d] grid place-items-center">
@@ -162,10 +149,18 @@ export function CustomersListPage() {
             </div>
           </div>
           <div className="mt-4 flex items-center gap-2 text-xs">
-            <span className="px-2 py-0.5 rounded-full bg-[#fde8e0] text-[#b4482a] font-mono text-[11px] font-bold">
-              ↗ +12.4%
+            {summary?.growthPercent !== null && summary?.growthPercent !== undefined && (
+              <span className="px-2 py-0.5 rounded-full bg-[#fde8e0] text-[#b4482a] font-mono text-[11px] font-bold">
+                ↗ +{summary.growthPercent.toLocaleString('vi-VN')}%
+              </span>
+            )}
+            <span className="text-[#8a7062]">
+              {summary
+                ? summary.growthPercent !== null
+                  ? 'so với đầu tháng'
+                  : `${formatNumber(summary.newThisMonth)} khách mới trong tháng`
+                : 'Đang tải…'}
             </span>
-            <span className="text-[#8a7062]">so với tháng trước</span>
           </div>
         </div>
 
@@ -176,7 +171,7 @@ export function CustomersListPage() {
                 HỘI VIÊN VIP (VÀNG & KIM CƯƠNG)
               </p>
               <p className="mt-2 font-mono text-3xl font-extrabold text-[#221712]">
-                685
+                {statText(summary?.vipCustomers)}
               </p>
             </div>
             <div className="size-11 rounded-2xl bg-[#faf0e4] text-[#9c6b36] grid place-items-center">
@@ -185,7 +180,11 @@ export function CustomersListPage() {
           </div>
           <p className="mt-4 text-xs text-[#7c6255] flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-[#9c6b36]" />
-            <span>Chiếm 17.8% tổng doanh thu</span>
+            <span>
+              {canSeeRevenue && summary?.vipRevenueSharePercent !== null && summary?.vipRevenueSharePercent !== undefined
+                ? `Chiếm ${summary.vipRevenueSharePercent.toLocaleString('vi-VN')}% doanh thu 30 ngày`
+                : 'Hạng Vàng và Kim Cương'}
+            </span>
           </p>
         </div>
 
@@ -196,7 +195,7 @@ export function CustomersListPage() {
                 ĐIỂM THƯỞNG KHẢ DỤNG
               </p>
               <p className="mt-2 font-mono text-2xl sm:text-3xl font-extrabold text-[#221712]">
-                142,500{' '}
+                {statText(summary?.totalRewardPoints)}{' '}
                 <span className="text-xs font-normal text-[#8a7062]">pts</span>
               </p>
             </div>
@@ -205,7 +204,7 @@ export function CustomersListPage() {
             </div>
           </div>
           <p className="mt-4 text-xs text-[#7c6255]">
-            Giá trị quy đổi ~ 14.250.000 đ
+            Giá trị quy đổi ~ {summary ? formatCurrency(summary.rewardPointsValue) : '—'}
           </p>
         </div>
 
@@ -216,7 +215,7 @@ export function CustomersListPage() {
                 NGỪNG HOẠT ĐỘNG
               </p>
               <p className="mt-2 font-mono text-3xl font-extrabold text-red-700">
-                24{' '}
+                {statText(summary?.inactiveCustomers)}{' '}
                 <span className="text-xs font-normal text-red-600">khách</span>
               </p>
             </div>
@@ -226,11 +225,10 @@ export function CustomersListPage() {
           </div>
           <button
             type="button"
-            onClick={() =>
-              setStatusFilter((prev) =>
-                prev === 'INACTIVE' ? 'ALL' : 'INACTIVE'
-              )
-            }
+            onClick={() => {
+              setStatusFilter((prev) => (prev === 'INACTIVE' ? 'ALL' : 'INACTIVE'))
+              setPage(1)
+            }}
             className="mt-4 text-left text-xs font-bold text-red-700 hover:underline cursor-pointer"
           >
             {statusFilter === 'INACTIVE'
@@ -289,7 +287,10 @@ export function CustomersListPage() {
 
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
+            onChange={(e) => {
+              setSortBy(e.target.value)
+              setPage(1)
+            }}
             className="rounded-xl bg-[#faf3ee] border border-[#ebd9ce] px-3.5 py-2 text-xs font-medium text-[#3b2920] outline-none"
           >
             <option value="SPENT_DESC">Chi tiêu / Điểm (Cao đến thấp)</option>
@@ -299,8 +300,9 @@ export function CustomersListPage() {
 
           <button
             type="button"
-            onClick={fetchCustomers}
+            onClick={refresh}
             title="Làm mới"
+            aria-label="Làm mới"
             className="rounded-xl bg-[#faf3ee] border border-[#ebd9ce] p-2 text-[#6e5549] hover:bg-[#f2e4da] cursor-pointer"
           >
             <RefreshCw className={`size-4 ${isLoading ? 'animate-spin' : ''}`} />
@@ -399,7 +401,23 @@ export function CustomersListPage() {
                 )
               })}
 
-              {customers.length === 0 && (
+              {listQuery.isPending && (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-sm text-muted">
+                    Đang tải danh sách khách hàng…
+                  </td>
+                </tr>
+              )}
+
+              {listQuery.isError && (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-sm text-danger">
+                    Không tải được danh sách khách hàng. Bấm nút làm mới để thử lại.
+                  </td>
+                </tr>
+              )}
+
+              {!listQuery.isError && !listQuery.isPending && customers.length === 0 && (
                 <tr>
                   <td
                     colSpan={7}
@@ -413,45 +431,7 @@ export function CustomersListPage() {
           </table>
         </div>
 
-        {/* Pagination Footer */}
-        <div className="px-6 py-4 bg-[#fdfaf8] border-t border-[#f1e4dc] flex flex-wrap items-center justify-between gap-3 text-xs text-[#7e6659]">
-          <p>
-            Hiển thị <strong>1 – {customers.length}</strong> trên tổng số{' '}
-            <strong>{Math.max(customers.length, totalItems)}</strong> khách hàng
-          </p>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="size-8 rounded-lg border border-[#e5d5cb] grid place-items-center text-[#6d5549] disabled:opacity-40 hover:bg-white cursor-pointer"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
-            {[1, 2, 3].map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPage(p)}
-                className={`size-8 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  page === p
-                    ? 'bg-[#9a462d] text-white'
-                    : 'border border-[#e5d5cb] bg-white text-[#5d463b] hover:bg-[#faf3ee]'
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setPage((p) => p + 1)}
-              className="size-8 rounded-lg border border-[#e5d5cb] grid place-items-center text-[#6d5549] hover:bg-white cursor-pointer"
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
-        </div>
+        <Pagination page={page} pageSize={PAGE_SIZE} totalItems={totalItems} onPageChange={setPage} unit="khách hàng" />
       </div>
 
       {/* Bottom Tip Banner */}
@@ -472,7 +452,7 @@ export function CustomersListPage() {
           </div>
         </div>
         <span className="font-mono text-[11px] text-[#8d7467]">
-          Dữ liệu cập nhật: 1 phút trước
+          Dữ liệu cập nhật lúc {updatedAt}
         </span>
       </div>
     </div>

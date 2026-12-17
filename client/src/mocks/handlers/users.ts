@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import type { CreateUserResponseData } from '../../types/api'
+import type { CreateUserResponseData, UserItem, UsersSummary } from '../../types/api'
+import type { MockTransaction } from '../db'
 import { MockHttpError, keywordOf, notFound, ok, paginate, parseBody, sameText } from '../http'
 import type { MockRoute } from '../router'
 import type { MockUser } from '../seed/users'
-import { toIsoLocal } from '../time'
+import { addDays, toDateOnly, toIsoLocal } from '../time'
 import { toAuthUser } from './auth'
 
 const createUserSchema = z.object({
@@ -33,6 +34,54 @@ function findUser(users: MockUser[], idOrCode: string): MockUser {
   return found
 }
 
+const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
+const round1 = (n: number) => Math.round(n * 10) / 10
+
+function openShiftLabels(db: MockTransaction): Map<number, string> {
+  const labels = new Map<number, string>()
+  for (const shift of db.read('shifts')) {
+    if (shift.status === 'OPEN') labels.set(shift.cashierId, `Đang mở ca từ ${shift.openedAt.slice(11, 16)}`)
+  }
+  return labels
+}
+
+/** Bỏ các trường trang trí trong seed (online, thiết bị, số liệu cố định); số liệu thật tính lại khi cần. */
+function toListItem(u: MockUser, labels: Map<number, string>): UserItem {
+  const { isOnline: _online, lastLoginDevice: _device, monthlyNetRevenue: _rev, monthlyCompletedOrders: _orders,
+    monthlyReturnOrders: _returns, returnRatePercent: _rate, weeklyRevenue: _weekly, activityLogs: _logs,
+    currentShiftLabel: _shift, ...rest } = u as MockUser & UserItem
+  return { ...rest, currentShiftLabel: labels.get(u.id) }
+}
+
+/** Doanh thu trước làm tròn: đơn COMPLETED do người này thu − hoàn tiền của phiếu trả họ xử lý. */
+function withPerformance(db: MockTransaction, item: UserItem, now: Date): UserItem {
+  const monthStart = `${toDateOnly(now).slice(0, 7)}-01`
+  const orders = db.read('orders').filter((o) => o.cashierId === item.id && o.status === 'COMPLETED' && o.completedAt)
+  const returns = db.read('returns').filter((r) => r.processedBy === item.id && r.status === 'COMPLETED')
+  const revenue = (o: (typeof orders)[number]) => o.totalAmount - (o.roundingAdjustment ?? 0)
+  const refund = (r: (typeof returns)[number]) => r.totalRefundAmount - (r.roundingAdjustment ?? 0)
+  const monthOrders = orders.filter((o) => (o.completedAt ?? '').slice(0, 10) >= monthStart)
+  const monthReturns = returns.filter((r) => r.createdAt.slice(0, 10) >= monthStart)
+  const weekly = Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(now, i - 6)
+    const date = toDateOnly(day)
+    const amount =
+      orders.filter((o) => (o.completedAt ?? '').slice(0, 10) === date).reduce((n, o) => n + revenue(o), 0) -
+      returns.filter((r) => r.createdAt.slice(0, 10) === date).reduce((n, r) => n + refund(r), 0)
+    return { day: WEEKDAYS[day.getDay()], date, amount, isPeak: false }
+  })
+  const peak = Math.max(...weekly.map((w) => w.amount))
+  if (peak > 0) weekly.find((w) => w.amount === peak)!.isPeak = true
+  return {
+    ...item,
+    monthlyNetRevenue: monthOrders.reduce((n, o) => n + revenue(o), 0) - monthReturns.reduce((n, r) => n + refund(r), 0),
+    monthlyCompletedOrders: monthOrders.length,
+    monthlyReturnOrders: monthReturns.length,
+    returnRatePercent: monthOrders.length > 0 ? round1((monthReturns.length / monthOrders.length) * 100) : 0,
+    weeklyRevenue: weekly,
+  }
+}
+
 export const userRoutes: MockRoute[] = [
   {
     method: 'GET',
@@ -56,7 +105,9 @@ export const userRoutes: MockRoute[] = [
           (!role || u.roles.includes(role)) &&
           (!status || u.status === status)
       )
-      return ok(paginate(items, query), 'Lấy danh sách người dùng thành công')
+      const labels = openShiftLabels(db)
+      const page = paginate(items, query)
+      return ok({ ...page, items: page.items.map((u) => toListItem(u, labels)) }, 'Lấy danh sách người dùng thành công')
     },
   },
   {
@@ -109,9 +160,36 @@ export const userRoutes: MockRoute[] = [
   },
   {
     method: 'GET',
+    path: '/users/summary',
+    permission: 'USER_MANAGE',
+    handler: ({ db }) => {
+      const users = db.read('users')
+      const byRole: UsersSummary['byRole'] = {}
+      for (const u of users) for (const role of u.roles) byRole[role] = (byRole[role] ?? 0) + 1
+      const openShifts = db
+        .read('shifts')
+        .filter((s) => s.status === 'OPEN')
+        .flatMap((s) => {
+          const u = users.find((x) => x.id === s.cashierId)
+          return u ? [{ userId: u.id, employeeCode: u.employeeCode, fullName: u.fullName, openedAt: s.openedAt }] : []
+        })
+      const data: UsersSummary = {
+        totalUsers: users.length,
+        activeUsers: users.filter((u) => u.status === 'ACTIVE').length,
+        lockedUsers: users.filter((u) => u.status === 'LOCKED').length,
+        byRole,
+        openShiftCount: openShifts.length,
+        openShifts,
+      }
+      return ok(data, 'Lấy số liệu tổng hợp nhân sự thành công')
+    },
+  },
+  {
+    method: 'GET',
     path: '/users/:idOrCode',
     permission: 'USER_MANAGE',
-    handler: ({ db, params }) => ok(findUser(db.read('users'), params.idOrCode)),
+    handler: ({ db, params, now }) =>
+      ok(withPerformance(db, toListItem(findUser(db.read('users'), params.idOrCode), openShiftLabels(db)), now)),
   },
   {
     method: 'PATCH',
