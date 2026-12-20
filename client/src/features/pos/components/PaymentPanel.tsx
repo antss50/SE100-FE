@@ -200,7 +200,7 @@ export function PaymentPanel({ quote, quoting, disabled, completing, savingDraft
           loading={completing}
           onClick={onComplete}
         >
-          In hóa đơn và hoàn tất
+          {method === 'BANK_TRANSFER' ? 'Tạo QR chờ thanh toán' : 'In hóa đơn và hoàn tất'}
         </Button>
         <div className="grid grid-cols-2 gap-2">
           <Button

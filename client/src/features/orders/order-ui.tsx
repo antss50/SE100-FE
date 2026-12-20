@@ -4,6 +4,7 @@ import { PAYMENT_METHOD_LABELS } from '../../types/pos'
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   if (status === 'COMPLETED') return <StatusBadge tone="success">Hoàn tất</StatusBadge>
+  if (status === 'PENDING_PAYMENT') return <StatusBadge tone="warning">Chờ thanh toán</StatusBadge>
   if (status === 'DRAFT') return <StatusBadge tone="warning">Đơn nháp</StatusBadge>
   return <StatusBadge tone="neutral">Đã hủy</StatusBadge>
 }

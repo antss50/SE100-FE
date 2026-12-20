@@ -1,12 +1,20 @@
 /** Kiểu dữ liệu bán hàng, ca, đổi trả (DATABASE.md mục 25-30). */
 import type { ShiftInfo } from './api'
 
-export type OrderStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED'
+export type OrderStatus = 'DRAFT' | 'PENDING_PAYMENT' | 'COMPLETED' | 'CANCELLED'
 export type PaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'CARD'
 export type OrderLineType = 'NORMAL' | 'GIFT'
 export type ReturnReason = 'DEFECTIVE' | 'CHANGE_OF_MIND'
 export type RefundMethod = 'CASH' | 'BANK_TRANSFER' | 'EXCHANGE'
 export type ItemCondition = 'INTACT' | 'DAMAGED_OR_OPENED'
+export interface OrderPayment {
+  mode: 'sandbox' | 'live'
+  code: string
+  amount: number
+  qrUrl: string
+  status: string
+  transactionId?: string | null
+}
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   CASH: 'Tiền mặt',
@@ -94,6 +102,7 @@ export interface OrderRecord {
   paymentMethod: PaymentMethod | null
   amountReceived: number | null
   changeDue: number | null
+  payment?: OrderPayment | null
   status: OrderStatus
   createdAt: string
   completedAt: string | null

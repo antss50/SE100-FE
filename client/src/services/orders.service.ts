@@ -57,6 +57,10 @@ export const ordersService = {
   cancelDraft(id: number): Promise<ApiSuccessResponse<OrderListItem>> {
     return post<OrderListItem>(`/orders/${id}/cancel`, {})
   },
+  /** POS-03: hủy đơn chuyển khoản đang chờ webhook SePay */
+  cancelPayment(id: number): Promise<ApiSuccessResponse<OrderRecord>> {
+    return post<OrderRecord>(`/orders/${id}/payment/cancel`, {})
+  },
   /** POS-03: GET /orders */
   list(params: GetOrdersParams = {}): Promise<ApiSuccessResponse<OrderListResponse>> {
     return apiRequest<OrderListResponse>(`/orders${toQueryString(params)}`, { method: 'GET' })

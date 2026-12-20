@@ -94,6 +94,7 @@ export function OrdersListPage() {
               <select value={status} onChange={(e) => reset(setStatus)(e.target.value as OrderStatus | 'ALL')} className={selectClass}>
                 <option value="ALL">Mọi trạng thái</option>
                 <option value="COMPLETED">Hoàn tất</option>
+                <option value="PENDING_PAYMENT">Chờ thanh toán</option>
                 <option value="DRAFT">Đơn nháp</option>
                 <option value="CANCELLED">Đã hủy</option>
               </select>

@@ -17,6 +17,7 @@ import { DraftsModal } from './components/DraftsModal'
 import { PaymentPanel } from './components/PaymentPanel'
 import { ProductSearchPanel } from './components/ProductSearchPanel'
 import { ReceiptModal } from './components/ReceiptModal'
+import { TransferPaymentModal } from './components/TransferPaymentModal'
 import { usePosStore } from './pos-store'
 
 /** POS-02, POS-03, CUS-04, PROM-03: màn thu ngân. Giá, khuyến mãi, lô FEFO do máy chủ tính; màn này chỉ giữ giỏ hàng nháp. */
@@ -27,6 +28,7 @@ export function PosPage() {
   const canOpenShift = useCan('POS_SHIFT_OPEN')
   const [showDrafts, setShowDrafts] = useState(false)
   const [receipt, setReceipt] = useState<OrderRecord | null>(null)
+  const [waitingPayment, setWaitingPayment] = useState<OrderRecord | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const scanRef = useRef<HTMLInputElement | null>(null)
   const phoneRef = useRef<HTMLInputElement | null>(null)
@@ -75,6 +77,11 @@ export function PosPage() {
       })
     },
     onSuccess: (res) => {
+      if (res.data.status === 'PENDING_PAYMENT') {
+        setWaitingPayment(res.data)
+        afterChange()
+        return
+      }
       setReceipt(res.data)
       usePosStore.getState().reset()
       afterChange()
@@ -210,6 +217,22 @@ export function PosPage() {
       </div>
 
       {showDrafts && <DraftsModal onClose={() => setShowDrafts(false)} />}
+      {waitingPayment && (
+        <TransferPaymentModal
+          order={waitingPayment}
+          onCompleted={(order) => {
+            setWaitingPayment(null)
+            setReceipt(order)
+            usePosStore.getState().reset()
+            afterChange()
+          }}
+          onCancelled={() => {
+            setWaitingPayment(null)
+            usePosStore.getState().reset()
+            afterChange()
+          }}
+        />
+      )}
       {receipt && <ReceiptModal order={receipt} onClose={() => setReceipt(null)} />}
     </div>
   )
