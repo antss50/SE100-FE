@@ -40,6 +40,7 @@ export function ReturnCreatePage() {
   const [refund, setRefund] = useState<RefundMethod>('CASH')
   const [note, setNote] = useState('')
   const [selection, setSelection] = useState<Record<number, ReturnSelection>>({})
+  const [submitted, setSubmitted] = useState(false)
 
   const orders = useQuery({
     queryKey: queryKeys.orders.list({ keyword: lookup, status: 'COMPLETED', pageSize: 5 }),
@@ -49,7 +50,7 @@ export function ReturnCreatePage() {
   const info = useQuery({
     queryKey: queryKeys.returns.returnable(orderId ?? 0),
     queryFn: () => returnsService.returnable(orderId as number),
-    enabled: orderId !== null,
+    enabled: orderId !== null && !submitted,
   })
   const shiftQuery = useQuery({ queryKey: queryKeys.shifts.current, queryFn: () => shiftsService.getCurrentShift() })
   const noShift = shiftQuery.isSuccess && !shiftQuery.data.data.shift
@@ -83,13 +84,16 @@ export function ReturnCreatePage() {
   const quote = useQuery({
     queryKey: queryKeys.returns.quote(request),
     queryFn: () => returnsService.quote(request),
-    enabled: orderId !== null && items.length > 0 && !sealBroken,
+    enabled: orderId !== null && items.length > 0 && !sealBroken && !submitted,
     retry: false,
   })
 
   const create = useMutation({
     mutationFn: () => returnsService.create({ ...request, note: note.trim() || undefined, refundMethod: effectiveRefund }),
     onSuccess: (res) => {
+      setSubmitted(true)
+      queryClient.removeQueries({ queryKey: queryKeys.returns.quote(request) })
+      queryClient.removeQueries({ queryKey: queryKeys.returns.returnable(orderId ?? 0) })
       toast.success(`Đã lập phiếu ${res.data.returnCode}`)
       for (const key of [queryKeys.returns.all, queryKeys.orders.all, queryKeys.shifts.all, queryKeys.stock.all, queryKeys.customers.all]) {
         void queryClient.invalidateQueries({ queryKey: key })

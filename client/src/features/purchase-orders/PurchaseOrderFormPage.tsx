@@ -197,119 +197,70 @@ export function PurchaseOrderFormPage() {
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
-        <div className="space-y-6">
-          <section className="rounded-2xl border border-line bg-white p-5">
-            <h2 className="mb-4 text-sm font-bold text-ink">Thông tin chứng từ & Nhà cung cấp</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Select
-                label="Nhà cung cấp"
-                labelAction={
-                  <button
-                    type="button"
-                    onClick={() => setSupplierFormOpen(true)}
-                    className="text-[11px] font-bold text-[#9a462d] hover:underline"
-                  >
-                    + Thêm nhà cung cấp
-                  </button>
-                }
-                required
-                placeholder="Chọn nhà cung cấp đang hợp tác"
-                options={supplierOptions}
-                error={errors.supplierId?.message}
-                hint="Chỉ hiện nhà cung cấp đang hợp tác"
-                {...register('supplierId')}
-              />
-              <Input label="Số hóa đơn NCC (tùy chọn)" error={errors.supplierInvoiceNo?.message} {...register('supplierInvoiceNo')} />
-              <FieldShell id="po-note" label="Ghi chú nghiệp vụ kho" className="sm:col-span-2">
-                <textarea
-                  id="po-note"
-                  rows={2}
-                  className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-                  {...register('note')}
-                />
-              </FieldShell>
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-line bg-white">
-            <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
-              <Button icon={<Plus className="size-4" aria-hidden="true" />} onClick={() => append(EMPTY_LINE)}>
-                Thêm dòng lô
-              </Button>
-              <label className="relative min-w-64 flex-1">
-                <span className="sr-only">Quét mã vạch hoặc nhập SKU</span>
-                <ScanLine className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-                <input
-                  ref={scanRef}
-                  value={scanValue}
-                  onChange={(e) => setScanValue(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      scan()
-                    }
-                  }}
-                  placeholder="Quét mã vạch sản phẩm hoặc nhập SKU rồi Enter (F2)"
-                  className="w-full rounded-xl border border-line bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-                />
-              </label>
-            </div>
-            <PurchaseOrderLinesEditor
-              fields={fields}
-              watchedLines={lines ?? []}
-              products={products}
-              register={register}
-              errors={errors}
-              lineTotals={lineTotals}
-              existingLots={existingLots}
-              onProductGroupChange={(indices, productId) => {
-                for (const idx of indices) {
-                  setValue(`lines.${idx}.productId`, productId, { shouldValidate: true, shouldDirty: true })
-                }
-              }}
-              onAddLotForProduct={(productId, afterIndex) => {
-                insert(afterIndex + 1, { ...EMPTY_LINE, productId })
-              }}
-              onRemove={remove}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <section className="min-w-0 rounded-2xl border border-line bg-white p-5">
+          <h2 className="mb-4 text-sm font-bold text-ink">Thông tin chứng từ &amp; Nhà cung cấp</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              label="Nhà cung cấp"
+              labelAction={
+                <button
+                  type="button"
+                  onClick={() => setSupplierFormOpen(true)}
+                  className="cursor-pointer text-[11px] font-bold text-accent hover:underline"
+                >
+                  + Thêm nhà cung cấp
+                </button>
+              }
+              required
+              placeholder="Chọn nhà cung cấp đang hợp tác"
+              options={supplierOptions}
+              error={errors.supplierId?.message}
+              hint="Chỉ hiện nhà cung cấp đang hợp tác"
+              {...register('supplierId')}
             />
-            {typeof errors.lines?.message === 'string' && (
-              <p role="alert" className="p-3 text-xs text-danger">
-                {errors.lines.message}
-              </p>
-            )}
-          </section>
-        </div>
+            <Input label="Số hóa đơn Nhà cung cấp (tùy chọn)" error={errors.supplierInvoiceNo?.message} {...register('supplierInvoiceNo')} />
+            <FieldShell id="po-note" label="Ghi chú nghiệp vụ kho" className="sm:col-span-2">
+              <textarea
+                id="po-note"
+                rows={3}
+                placeholder="Nhập ghi chú giao nhận, tình trạng thùng hàng..."
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+                {...register('note')}
+              />
+            </FieldShell>
+          </div>
+        </section>
 
-        <aside className="h-fit space-y-4 rounded-2xl border border-line bg-white p-5">
-          <h2 className="text-sm font-bold text-ink">Tóm tắt phiếu</h2>
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-muted">Tổng số sản phẩm</dt>
-              <dd className="font-semibold">{formatNumber(distinctProductCount)}</dd>
+        <aside className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-line bg-white p-5">
+          <div className="space-y-4">
+            <h2 className="text-sm font-bold text-ink">Tóm tắt phiếu</h2>
+            <dl className="space-y-2 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-muted">Tổng số sản phẩm</dt>
+                <dd className="font-semibold tabular-nums">{formatNumber(distinctProductCount)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-muted">Tổng số dòng lô</dt>
+                <dd className="font-semibold tabular-nums">{formatNumber(fields.length)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-muted">Tổng số lượng nhập</dt>
+                <dd className="font-semibold tabular-nums">{formatNumber(totalQty)}</dd>
+              </div>
+            </dl>
+            <div className="rounded-xl bg-accent-soft p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Tổng tiền nhập</p>
+              <p className="mt-1 break-words text-2xl font-bold tabular-nums text-accent">{formatCurrency(totalAmount)}</p>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-muted">Tổng số dòng lô</dt>
-              <dd className="font-semibold">{formatNumber(fields.length)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-muted">Tổng số lượng nhập</dt>
-              <dd className="font-semibold">{formatNumber(totalQty)}</dd>
-            </div>
-          </dl>
-          <div className="rounded-xl bg-accent-soft p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Tổng tiền nhập</p>
-            <p className="mt-1 text-2xl font-bold text-accent">{formatCurrency(totalAmount)}</p>
-          </div>
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Cảnh báo nghiệp vụ cần duyệt</p>
-            {warnings.length === 0 ? (
-              <p className="text-xs text-muted">Chưa có cảnh báo.</p>
-            ) : (
-              <PurchaseWarningList warnings={warnings} />
+            {warnings.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">Cảnh báo nghiệp vụ</p>
+                <PurchaseWarningList warnings={warnings} />
+              </div>
             )}
           </div>
-          <div className="space-y-2 pt-2">
+          <div className="grid gap-2 pt-1 sm:grid-cols-2 lg:grid-cols-1">
             <Button
               className="w-full"
               icon={<CheckCircle2 className="size-4" aria-hidden="true" />}
@@ -325,6 +276,90 @@ export function PurchaseOrderFormPage() {
           </div>
         </aside>
       </div>
+
+      <section className="min-w-0 overflow-hidden rounded-2xl border border-line bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-sm font-bold text-ink">Danh sách lô hàng nhập</h2>
+            <Button size="sm" icon={<Plus className="size-4" aria-hidden="true" />} onClick={() => append(EMPTY_LINE)}>
+              Thêm dòng lô
+            </Button>
+          </div>
+          <label className="relative w-full sm:w-96">
+            <span className="sr-only">Quét mã vạch hoặc nhập SKU</span>
+            <ScanLine className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <input
+              ref={scanRef}
+              value={scanValue}
+              onChange={(e) => setScanValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  scan()
+                }
+              }}
+              placeholder="Quét mã vạch hoặc nhập SKU rồi Enter (F2)"
+              className="w-full rounded-xl border border-line bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+            />
+          </label>
+        </div>
+        <PurchaseOrderLinesEditor
+          fields={fields}
+          watchedLines={lines ?? []}
+          products={products}
+          register={register}
+          errors={errors}
+          lineTotals={lineTotals}
+          existingLots={existingLots}
+          onProductGroupChange={(indices, productId) => {
+            for (const idx of indices) {
+              setValue(`lines.${idx}.productId`, productId, { shouldValidate: true, shouldDirty: true })
+            }
+          }}
+          onAddLotForProduct={(productId, afterIndex) => {
+            insert(afterIndex + 1, { ...EMPTY_LINE, productId })
+          }}
+          onRemove={remove}
+        />
+        {typeof errors.lines?.message === 'string' && (
+          <p role="alert" className="border-t border-line px-4 py-3 text-xs text-danger">
+            {errors.lines.message}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line bg-card/70 px-5 py-3.5 text-sm">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
+            <span>
+              Sản phẩm: <strong className="text-ink tabular-nums">{formatNumber(distinctProductCount)}</strong>
+            </span>
+            <span>
+              Dòng lô: <strong className="text-ink tabular-nums">{formatNumber(fields.length)}</strong>
+            </span>
+            <span>
+              Tổng SL: <strong className="text-ink tabular-nums">{formatNumber(totalQty)}</strong>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="text-right">
+              <span className="mr-2 text-xs text-muted">Tổng tiền nhập:</span>
+              <span className="text-base font-bold tabular-nums text-accent">{formatCurrency(totalAmount)}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="secondary" type="submit" loading={draftMutation.isPending} disabled={busy}>
+                Lưu bản nháp
+              </Button>
+              <Button
+                size="sm"
+                icon={<CheckCircle2 className="size-4" aria-hidden="true" />}
+                loading={confirmMutation.isPending}
+                disabled={busy}
+                onClick={handleSubmit((values) => setConfirmValues(values))}
+              >
+                Xác nhận nhập kho
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <ConfirmDialog
         open={confirmValues !== null}

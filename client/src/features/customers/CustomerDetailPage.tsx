@@ -40,6 +40,7 @@ export function CustomerDetailPage() {
   const { customerCode } = useParams<{ customerCode: string }>()
   const navigate = useNavigate()
   const canLock = useCan('CUSTOMER_LOCK')
+  const canPosCheckout = useCan('POS_CHECKOUT')
 
   const queryClient = useQueryClient()
   const [thisYear] = useState(() => new Date().getFullYear())
@@ -225,14 +226,16 @@ export function CustomerDetailPage() {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => navigate('/pos')}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#8f422a] hover:bg-[#77341f] text-white px-5 py-2.5 text-xs font-bold shadow-sm cursor-pointer"
-          >
-            <ShoppingCart className="size-4" />
-            <span>Tạo đơn hàng POS</span>
-          </button>
+          {canPosCheckout && (
+            <button
+              type="button"
+              onClick={() => navigate('/pos')}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#8f422a] hover:bg-[#77341f] text-white px-5 py-2.5 text-xs font-bold shadow-sm cursor-pointer"
+            >
+              <ShoppingCart className="size-4" />
+              <span>Tạo đơn hàng POS</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -427,19 +430,19 @@ export function CustomerDetailPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#faefe7] border border-[#ebd5c6] text-[#5e3927]">
-            <Heart className="size-3.5 text-[#9a462d]" />
-            <span>
-              Brand ưa chuộng:{' '}
-              <strong>
-                {parsedNote.favoriteBrands ||
-                  customer.favoriteBrands ||
-                  'Estée Lauder, YSL'}
-              </strong>
+        {(parsedNote.favoriteBrands || customer.favoriteBrands) && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#faefe7] border border-[#ebd5c6] text-[#5e3927]">
+              <Heart className="size-3.5 text-[#9a462d]" />
+              <span>
+                Brand ưa chuộng:{' '}
+                <strong>
+                  {parsedNote.favoriteBrands || customer.favoriteBrands}
+                </strong>
+              </span>
             </span>
-          </span>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Tabs & Content Area */}

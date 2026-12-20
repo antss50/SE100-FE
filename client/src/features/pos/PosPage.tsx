@@ -76,6 +76,7 @@ export function PosPage() {
     },
     onSuccess: (res) => {
       setReceipt(res.data)
+      queryClient.removeQueries({ queryKey: queryKeys.pos.quote(cart) })
       usePosStore.getState().reset()
       afterChange()
     },

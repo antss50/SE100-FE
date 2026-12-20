@@ -61,21 +61,21 @@ export function PurchaseOrderLinesEditor({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[1080px] table-fixed border-collapse text-sm">
+      <table className="w-full table-fixed border-collapse text-sm">
         <colgroup>
-          <col className="w-6" />
-          <col className="w-[280px]" />
+          <col className="w-9" />
+          <col />
+          <col className="w-[125px]" />
+          <col className="w-[132px]" />
+          <col className="w-[132px]" />
+          <col className="w-[78px]" />
+          <col className="w-[122px]" />
           <col className="w-[120px]" />
-          <col className="w-[140px]" />
-          <col className="w-[140px]" />
-          <col className="w-20" />
-          <col className="w-[130px]" />
-          <col className="w-[110px]" />
           <col className="w-11" />
         </colgroup>
         <thead>
           <tr className="border-b border-line bg-accent-soft/60 text-left text-xs font-semibold text-muted">
-            <th className="whitespace-nowrap px-2 py-2.5">#</th>
+            <th className="whitespace-nowrap px-2 py-2.5 text-center">#</th>
             <th className="whitespace-nowrap px-2 py-2.5">Sản phẩm &amp; SKU</th>
             <th className="whitespace-nowrap px-2 py-2.5">Mã lô nhập</th>
             <th className="whitespace-nowrap px-2 py-2.5">NSX</th>
@@ -100,11 +100,11 @@ export function PurchaseOrderLinesEditor({
 
                 return (
                   <tr key={field.id} className="border-t border-line align-top">
-                    <td className="px-1 py-1.5 text-muted">{index + 1}</td>
+                    <td className="px-2 py-2 text-center text-muted tabular-nums">{index + 1}</td>
                     {posInGroup === 0 && (
                       <td
                         rowSpan={group.indices.length}
-                        className="min-w-64 border-r border-line/60 px-1 py-1.5 align-top"
+                        className="border-r border-line/60 px-2 py-2 align-top"
                       >
                         <select
                           aria-label={`Sản phẩm dòng ${firstIndex + 1}`}
@@ -168,28 +168,28 @@ export function PurchaseOrderLinesEditor({
                       />
                       {err(index, 'expDate') && <p className="mt-1 text-xs text-danger">{err(index, 'expDate')}</p>}
                     </td>
-                    <td className="w-20 px-1 py-1.5">
+                    <td className="px-1.5 py-2">
                       <NumberInput
                         type="number"
                         min={1}
                         aria-label={`Số lượng dòng ${index + 1}`}
-                        className={cn(CELL, 'text-right', err(index, 'quantity') ? 'border-danger' : 'border-line')}
+                        className={cn(CELL, 'text-right tabular-nums', err(index, 'quantity') ? 'border-danger' : 'border-line')}
                         {...register(`lines.${index}.quantity`, { valueAsNumber: true })}
                       />
                       {err(index, 'quantity') && <p className="mt-1 text-xs text-danger">{err(index, 'quantity')}</p>}
                     </td>
-                    <td className="w-36 px-1 py-1.5">
+                    <td className="px-1.5 py-2">
                       <NumberInput
                         type="number"
                         min={0}
                         aria-label={`Giá nhập dòng ${index + 1}`}
-                        className={cn(CELL, 'text-right', err(index, 'unitCost') ? 'border-danger' : 'border-line')}
+                        className={cn(CELL, 'text-right tabular-nums', err(index, 'unitCost') ? 'border-danger' : 'border-line')}
                         {...register(`lines.${index}.unitCost`, { valueAsNumber: true })}
                       />
                       {err(index, 'unitCost') && <p className="mt-1 text-xs text-danger">{err(index, 'unitCost')}</p>}
                     </td>
-                    <td className="whitespace-nowrap px-1 py-1.5 text-right font-semibold">{formatCurrency(lineTotals[index] ?? 0)}</td>
-                    <td className="px-1 py-1.5">
+                    <td className="whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums">{formatCurrency(lineTotals[index] ?? 0)}</td>
+                    <td className="px-1 py-2 text-center">
                       <button
                         type="button"
                         aria-label={`Xóa dòng ${index + 1}`}
