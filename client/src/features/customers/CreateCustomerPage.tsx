@@ -43,26 +43,16 @@ const SKIN_CONCERN_OPTIONS = [
 export function CreateCustomerPage() {
   const navigate = useNavigate()
 
-  const [fullName, setFullName] = useState('Nguyễn Thị Lan')
-  const [phoneNumber, setPhoneNumber] = useState('0912 345 678')
-  const [email, setEmail] = useState('lan.nguyen@example.com')
-  const [dateOfBirth, setDateOfBirth] = useState('1996-08-15')
+  const [fullName, setFullName] = useState('')
+  const [phoneNumber, setPhoneNumber] = useState('')
+  const [email, setEmail] = useState('')
+  const [dateOfBirth, setDateOfBirth] = useState('')
   const [gender, setGender] = useState<GenderType>('FEMALE')
-  const [address, setAddress] = useState(
-    '124/8 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh'
-  )
+  const [address, setAddress] = useState('')
   const [skinType, setSkinType] = useState<SkinType>('COMBINATION')
-  const [skinConcerns, setSkinConcerns] = useState<string[]>([
-    'Mụn ẩn',
-    'Thâm nám',
-    'Lỗ chân lông to',
-  ])
-  const [allergyNote, setAllergyNote] = useState(
-    'Dị ứng cồn khô, hương liệu nhân tạo đậm'
-  )
-  const [careNote, setCareNote] = useState(
-    'Ưa chuộng serum chống oxy hóa và kem chống nắng nâng tông nhẹ. Thích các sản phẩm kết cấu mỏng nhẹ thẩm thấu nhanh.'
-  )
+  const [skinConcerns, setSkinConcerns] = useState<string[]>([])
+  const [allergyNote, setAllergyNote] = useState('')
+  const [careNote, setCareNote] = useState('')
   const canLock = useCan('CUSTOMER_LOCK')
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE')
   const [isSubmitting, setIsSubmitting] = useState(false)

@@ -83,17 +83,17 @@ export function CreateProductModal({
   )
   const [sku, setSku] = useState(() => editingProduct?.sku || generateProductSku(brands[0]?.brandCode || 'EL'))
   const [barcode, setBarcode] = useState(
-    () => editingProduct?.barcode || '887167485488'
+    () => editingProduct?.barcode || ''
   )
   const [specInput, setSpecInput] = useState(
     () =>
       editingProduct?.packagingDetail ||
       (editingProduct
         ? `${editingProduct.unit} ${editingProduct.volume || ''}`.trim()
-        : 'Chai thủy tinh 50ml')
+        : '')
   )
   const [unit, setUnit] = useState(() => editingProduct?.unit || 'Chai')
-  const [volume, setVolume] = useState(() => editingProduct?.volume || '50ml')
+  const [volume, setVolume] = useState(() => editingProduct?.volume || '')
   const [volumeUnit, setVolumeUnit] = useState(() => editingProduct?.volume?.match(/[a-z]+$/i)?.[0]?.toLowerCase() || getVolumeUnit(editingProduct?.unit || 'Chai'))
   const [skinTypes, setSkinTypes] = useState<ProductSkinType[]>(() => parseSkinTypes(editingProduct?.skinType))
   const [shelfLifeMonths, setShelfLifeMonths] = useState(() =>
@@ -107,7 +107,7 @@ export function CreateProductModal({
   const [retailPriceDisplay, setRetailPriceDisplay] = useState(() =>
     editingProduct
       ? editingProduct.retailPrice.toLocaleString('vi-VN')
-      : '3.550.000'
+      : ''
   )
   const [taxRatePercent, setTaxRatePercent] = useState(() =>
     editingProduct
@@ -469,11 +469,7 @@ export function CreateProductModal({
         }
 
         onSaved(createdProduct)
-        setProductName('')
-        setImages([])
-        setPendingFiles([])
-        setSku(generateProductSku(brandCode))
-        handleGenerateBarcode()
+        onClose()
       }
     } catch (err) {
       if (err instanceof ApiClientError) {

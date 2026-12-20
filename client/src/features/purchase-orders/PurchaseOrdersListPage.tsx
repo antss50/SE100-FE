@@ -33,6 +33,7 @@ export function PurchaseOrdersListPage() {
     {
       key: 'supplier',
       header: 'Nhà cung cấp',
+      cellClassName: '!whitespace-normal',
       render: (o) => (
         <div>
           <p className="font-medium">{o.supplierName}</p>
@@ -40,7 +41,7 @@ export function PurchaseOrdersListPage() {
         </div>
       ),
     },
-    { key: 'invoice', header: 'Số hóa đơn NCC', render: (o) => o.supplierInvoiceNo ?? '—' },
+    { key: 'invoice', header: 'Số HĐ NCC', render: (o) => o.supplierInvoiceNo ?? '—' },
     { key: 'created', header: 'Ngày tạo', render: (o) => formatDateTime(o.createdAt) },
     { key: 'by', header: 'Người lập', render: (o) => o.createdByName },
     { key: 'products', header: 'Số sản phẩm', align: 'right', render: (o) => formatNumber(o.productCount ?? o.lineCount) },
@@ -105,6 +106,7 @@ export function PurchaseOrdersListPage() {
           columns={columns}
           rows={data?.data.items}
           rowKey={(o) => o.id}
+          compact
           loading={isLoading}
           error={error ? getErrorMessage(error) : null}
           onRetry={() => void refetch()}

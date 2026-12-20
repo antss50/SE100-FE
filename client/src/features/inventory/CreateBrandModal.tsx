@@ -134,10 +134,7 @@ export function CreateBrandModal({
           description,
         })
         onSaved(res.data, 'create')
-        setBrandName('')
-                setBrandCode('')
-                setIsCodeAutoSuggested(true)
-        setDescription('')
+        onClose()
       }
     } catch (err) {
       if (err instanceof ApiClientError) {

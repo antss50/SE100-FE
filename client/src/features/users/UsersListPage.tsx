@@ -369,7 +369,7 @@ export function UsersListPage() {
                           </span>
                           {staff.lockedDate && (
                             <p className="mt-0.5 text-xs text-muted">
-                              Khóa ngày: {staff.lockedDate}
+                              Khóa ngày: {formatAnyDateTime(staff.lockedDate)}
                             </p>
                           )}
                         </div>

@@ -150,8 +150,7 @@ export function CreateCategoryModal({
           description,
         })
         onSaved(res.data, 'create')
-        setCategoryName('')
-        setDescription('')
+        onClose()
       }
     } catch (err) {
       if (err instanceof ApiClientError) {

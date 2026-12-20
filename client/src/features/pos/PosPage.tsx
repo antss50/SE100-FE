@@ -83,6 +83,7 @@ export function PosPage() {
         return
       }
       setReceipt(res.data)
+      queryClient.removeQueries({ queryKey: queryKeys.pos.quote(cart) })
       usePosStore.getState().reset()
       afterChange()
     },

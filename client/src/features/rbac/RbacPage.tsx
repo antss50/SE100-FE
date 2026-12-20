@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PERMISSION_MODULE_TITLES } from '../../domain/permissions'
+import { useAuthStore } from '../../app/store'
 import { useCan } from '../../app/usePermission'
 import { ApiClientError } from '../../lib/api-client'
 import { queryKeys } from '../../lib/query-keys'
@@ -27,6 +28,7 @@ import type {
   RoleCode,
 } from '../../types/api'
 import { toast } from '../../components/ui'
+import { formatDateTime } from '../../utils/format'
 
 /** Thứ tự và tên nhóm quyền lấy từ domain/permissions.ts. */
 const MODULE_ORDER = Object.keys(PERMISSION_MODULE_TITLES)
@@ -35,6 +37,7 @@ const MODULE_TITLES: Record<string, string> = Object.fromEntries(
 )
 
 export function RbacPage() {
+  const currentUser = useAuthStore((s) => s.user)
   const canViewUsers = useCan('USER_MANAGE')
   const usersSummary = useQuery({
     queryKey: queryKeys.users.summary,
@@ -52,6 +55,7 @@ export function RbacPage() {
     'ALL' | 'INVENTORY_FEFO' | 'FINANCE'
   >('ALL')
   const [isSaving, setIsSaving] = useState(false)
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -132,6 +136,7 @@ export function RbacPage() {
           permissionIds: role.permissionIds || [],
         })
       }
+      setLastSavedAt(new Date().toISOString())
       showFeedback(
         'success',
         'Cập nhật quyền hạn cho vai trò thành công (PUT /api/v1/rbac/roles/:roleId/permissions)'
@@ -150,6 +155,7 @@ export function RbacPage() {
   const handleResetDefault = async () => {
     try {
       setRoles(await rbacService.resetDefaultMatrix())
+      setLastSavedAt(new Date().toISOString())
       showFeedback('success', 'Đã khôi phục ma trận phân quyền về mặc định chuẩn')
     } catch (err) {
       showFeedback('error', err instanceof ApiClientError ? err.message : 'Không thể khôi phục ma trận phân quyền')
@@ -261,7 +267,7 @@ export function RbacPage() {
             const isSelected = selectedRoleCode === role.roleCode
             const permCount =
               role.roleCode === 'ADMIN'
-                ? 24
+                ? totalPermissionsCount
                 : role.permissionIds?.length ?? 0
 
             return (
@@ -335,7 +341,7 @@ export function RbacPage() {
             <div className="flex items-center gap-1.5 text-xs shrink-0">
               <span className="text-[11px] text-[#8c7365] mr-1">Hiển thị:</span>
               {[
-                { key: 'ALL', label: 'Tất cả (24)' },
+                { key: 'ALL', label: `Tất cả (${totalPermissionsCount})` },
                 { key: 'INVENTORY_FEFO', label: 'Kho & FEFO' },
                 { key: 'FINANCE', label: 'Tài chính' },
               ].map((tab) => (
@@ -587,9 +593,12 @@ export function RbacPage() {
                 <span>Cấm tuyệt đối (Bảo vệ ca)</span>
               </span>
             </div>
-            <p className="font-mono text-[10px] text-[#9a8173]">
-              Đã lưu lần cuối: Hôm nay lúc 11:42 bởi Mai Trần
-            </p>
+            {lastSavedAt && (
+              <p className="font-mono text-[10px] text-[#9a8173]">
+                Đã lưu lúc {formatDateTime(lastSavedAt)}
+                {currentUser?.fullName ? ` bởi ${currentUser.fullName}` : ''}
+              </p>
+            )}
           </div>
         </div>
       </div>

@@ -34,7 +34,11 @@ export function ReturnsListPage() {
     queryFn: () => returnsService.list(params),
     placeholderData: (prev) => prev,
   })
-  const shiftQuery = useQuery({ queryKey: queryKeys.shifts.current, queryFn: () => shiftsService.getCurrentShift() })
+  const shiftQuery = useQuery({
+    queryKey: queryKeys.shifts.current,
+    queryFn: () => shiftsService.getCurrentShift(),
+    enabled: canReturn,
+  })
   const noShift = shiftQuery.isSuccess && !shiftQuery.data.data.shift
   const searchCode = keyword.trim()
   const createPath = /^HD/i.test(searchCode) ? `/returns/new?orderCode=${encodeURIComponent(searchCode)}` : '/returns/new'
@@ -63,7 +67,7 @@ export function ReturnsListPage() {
           )
         }
       />
-      {noShift && (
+      {canReturn && noShift && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger">
           <p className="flex items-center gap-2 font-semibold">
             <AlertTriangle className="size-4" aria-hidden="true" />
