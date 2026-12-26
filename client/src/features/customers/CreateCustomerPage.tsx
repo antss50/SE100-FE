@@ -1,16 +1,11 @@
 import {
-  AlertTriangle,
   Award,
-  Calendar,
   Check,
   CheckCircle2,
   Lock,
-  Mail,
-  MapPin,
   Phone,
   Save,
   ShieldCheck,
-  Sparkles,
   User,
   X,
 } from 'lucide-react'
@@ -22,37 +17,23 @@ import { ApiClientError } from '../../lib/api-client'
 import { queryKeys } from '../../lib/query-keys'
 import { customersService } from '../../services/customers.service'
 import type { GenderType, SkinType } from '../../types/api'
-import { serializeCustomerNote } from '../../utils/customer-note'
 import { toast } from '../../components/ui'
 
-const SKIN_TYPE_OPTIONS: { code: SkinType; label: string }[] = [
-  { code: 'OILY', label: 'Da dầu' },
-  { code: 'COMBINATION', label: 'Da hỗn hợp thiên dầu' },
-  { code: 'DRY', label: 'Da khô' },
-  { code: 'SENSITIVE', label: 'Da nhạy cảm' },
-  { code: 'NORMAL', label: 'Da thường' },
-]
-
-const SKIN_CONCERN_OPTIONS = [
-  'Mụn ẩn',
-  'Thâm nám',
-  'Lão hóa',
-  'Lỗ chân lông to',
-]
+/** Form chỉ hỏi tên và SĐT; các trường còn lại gửi giá trị mặc định, sửa sau ở trang chi tiết. */
+const DEFAULT_PROFILE = {
+  email: '',
+  dateOfBirth: '',
+  gender: 'FEMALE',
+  address: '',
+  skinType: 'COMBINATION',
+  note: '',
+} satisfies { email: string; dateOfBirth: string; gender: GenderType; address: string; skinType: SkinType; note: string }
 
 export function CreateCustomerPage() {
   const navigate = useNavigate()
 
   const [fullName, setFullName] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
-  const [email, setEmail] = useState('')
-  const [dateOfBirth, setDateOfBirth] = useState('')
-  const [gender, setGender] = useState<GenderType>('FEMALE')
-  const [address, setAddress] = useState('')
-  const [skinType, setSkinType] = useState<SkinType>('COMBINATION')
-  const [skinConcerns, setSkinConcerns] = useState<string[]>([])
-  const [allergyNote, setAllergyNote] = useState('')
-  const [careNote, setCareNote] = useState('')
   const canLock = useCan('CUSTOMER_LOCK')
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -65,35 +46,15 @@ export function CreateCustomerPage() {
   })
   const isPhoneValid = /^[0-9]{10,11}$/.test(cleanPhone) && !duplicateCustomer
 
-  const toggleSkinConcern = (concern: string) => {
-    setSkinConcerns((prev) =>
-      prev.includes(concern)
-        ? prev.filter((item) => item !== concern)
-        : [...prev, concern]
-    )
-  }
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
 
     try {
-      const combinedNote = serializeCustomerNote({
-        skinConcerns,
-        allergyNote,
-        favoriteBrands: '',
-        careNote,
-      })
-
       const res = await customersService.createCustomer({
         fullName,
         phoneNumber,
-        email,
-        dateOfBirth,
-        gender,
-        address,
-        skinType,
-        note: combinedNote,
+        ...DEFAULT_PROFILE,
         status,
       })
 
@@ -269,112 +230,9 @@ export function CreateCustomerPage() {
           </div>
         </div>
 
-        {/* Right Column (5 Cols): Skin Characteristics + Membership Setup */}
+        {/* Right Column (5 Cols): Membership Setup */}
         <div className="lg:col-span-5 space-y-6">
-          {/* Card 1: ĐẶC ĐIỂM DA & GHI CHÚ MỸ PHẨM */}
-          {/* <div className="rounded-3xl bg-white border border-[#ead9ce] p-6 shadow-2xs space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#f2e6de]">
-              <div className="flex items-center gap-2">
-                <Sparkles className="size-4 text-[#9a462d]" />
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#221712]">
-                  ĐẶC ĐIỂM DA & GHI CHÚ MỸ PHẨM
-                </h2>
-              </div>
-              <span className="font-mono text-[10px] text-[#9a462d] font-semibold">
-                Dành cho tư vấn
-              </span>
-            </div> */}
-
-          {/* Skin Type (skinType) */}
-          {/* <div>
-              <label className="block text-xs font-semibold text-[#4b362c]">
-                Loại da (Phân loại chính)
-              </label>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {SKIN_TYPE_OPTIONS.map((opt) => {
-                  const active = skinType === opt.code
-                  return (
-                    <button
-                      key={opt.code}
-                      type="button"
-                      onClick={() => setSkinType(opt.code)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${active
-                        ? 'bg-[#8f422a] text-white shadow-2xs'
-                        : 'bg-[#f6ede7] text-[#5e473c] hover:bg-[#ede0d6]'
-                        }`}
-                    >
-                      {active ? `✓ ${opt.label}` : opt.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div> */}
-
-          {/* Skin Concerns (Multi-select serialized into note) */}
-          {/* <div>
-              <div className="flex items-center justify-between text-xs">
-                <label className="font-semibold text-[#4b362c]">
-                  Tình trạng da / Mối quan tâm
-                </label>
-                <span className="font-mono text-[10px] text-[#9a8173]">
-                  Chọn nhiều
-                </span>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {SKIN_CONCERN_OPTIONS.map((concern) => {
-                  const checked = skinConcerns.includes(concern)
-                  return (
-                    <label
-                      key={concern}
-                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs cursor-pointer transition ${checked
-                        ? 'bg-[#fdf3ee] border-[#d3957c] text-[#6d3522] font-semibold'
-                        : 'bg-[#faf6f3] border-[#e7d7cd] text-[#6e564a]'
-                        }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleSkinConcern(concern)}
-                        className="size-6 accent-[#8f422a]"
-                      />
-                      <span>{concern}</span>
-                    </label>
-                  )
-                })}
-              </div>
-            </div> */}
-
-          {/* Cosmetic Allergy Note */}
-          {/* <div>
-              <label className="text-xs font-bold text-red-700 flex items-center gap-1.5">
-                <AlertTriangle className="size-3.5" />
-                <span>Dị ứng thành phần mỹ phẩm (Lưu ý an toàn)</span>
-              </label>
-              <input
-                type="text"
-                value={allergyNote}
-                onChange={(e) => setAllergyNote(e.target.value)}
-                placeholder="VD: Dị ứng cồn khô, hương liệu nhân tạo..."
-                className="mt-1.5 w-full rounded-xl bg-[#fcf8f6] border border-[#ead9ce] px-3.5 py-2.5 text-xs text-[#3b2920] outline-none focus:border-[#9a462d]"
-              />
-            </div> */}
-
-          {/* Staff Care Note */}
-          {/* <div>
-              <label className="block text-xs font-semibold text-[#4b362c]">
-                Ghi chú nhân viên & Thói quen chăm sóc da
-              </label>
-              <textarea
-                rows={3}
-                value={careNote}
-                onChange={(e) => setCareNote(e.target.value)}
-                placeholder="Ghi chú thói quen sử dụng mỹ phẩm..."
-                className="mt-1.5 w-full rounded-xl bg-[#fcf8f6] border border-[#ead9ce] p-3.5 text-xs text-[#3b2920] leading-relaxed outline-none focus:border-[#9a462d]"
-              />
-            </div>
-          </div> */}
-
-          {/* Card 2: THIẾT LẬP HỘI VIÊN & TRẠNG THÁI */}
+          {/* THIẾT LẬP HỘI VIÊN & TRẠNG THÁI */}
           <div className="rounded-3xl bg-white border border-[#ead9ce] p-6 shadow-2xs space-y-4">
             <div className="flex items-center gap-2 pb-3 border-b border-[#f2e6de]">
               <Award className="size-4 text-[#9a462d]" />
