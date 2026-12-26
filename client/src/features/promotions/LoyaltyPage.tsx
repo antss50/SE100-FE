@@ -10,15 +10,13 @@ import {
   Sparkles,
   Star,
   Truck,
-  X,
 } from 'lucide-react'
-import { type FormEvent, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { promotionsService } from '../../services/promotions.service'
 import type { CustomerTierCode, LoyaltyConfigData } from '../../types/api'
 import { formatNumber } from '../../utils/format'
-import { NumberInput, toast } from '../../components/ui'
-import { getErrorMessage } from '../../utils/error'
+import { LoyaltyConfigModal } from './LoyaltyConfigModal'
 
 /** Trạng thái rỗng trong lúc chờ tải cấu hình từ API. */
 const EMPTY_CONFIG: LoyaltyConfigData = { amountPerPoint: 0, redemptionValuePerPoint: 0, tiers: [] }
@@ -27,19 +25,6 @@ export function LoyaltyPage() {
   const [config, setConfig] = useState<LoyaltyConfigData>(EMPTY_CONFIG)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [focusedTier, setFocusedTier] = useState<CustomerTierCode | null>(null)
-
-  const [amountPerPointInput, setAmountPerPointInput] = useState('10000')
-  const [silverSpendInput, setSilverSpendInput] = useState('3000000')
-  const [goldSpendInput, setGoldSpendInput] = useState('10000000')
-  const [diamondSpendInput, setDiamondSpendInput] = useState('25000000')
-  const [discountInputs, setDiscountInputs] = useState<Record<CustomerTierCode, string>>({
-    BRONZE: '0',
-    SILVER: '5',
-    GOLD: '8',
-    DIAMOND: '12',
-  })
-
-  const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -59,73 +44,7 @@ export function LoyaltyPage() {
 
   const openEditConfig = (tierCode?: CustomerTierCode) => {
     setFocusedTier(tierCode || null)
-    setAmountPerPointInput(String(config.amountPerPoint || 10000))
-    const silver =
-      config.tiers.find((t) => t.tier === 'SILVER')?.minSpend ?? 3000000
-    const gold =
-      config.tiers.find((t) => t.tier === 'GOLD')?.minSpend ?? 10000000
-    const diamond =
-      config.tiers.find((t) => t.tier === 'DIAMOND')?.minSpend ?? 25000000
-    setSilverSpendInput(String(silver))
-    setGoldSpendInput(String(gold))
-    setDiamondSpendInput(String(diamond))
-    setDiscountInputs({
-      BRONZE: String(config.tiers.find((t) => t.tier === 'BRONZE')?.discountPercent ?? 0),
-      SILVER: String(config.tiers.find((t) => t.tier === 'SILVER')?.discountPercent ?? 5),
-      GOLD: String(config.tiers.find((t) => t.tier === 'GOLD')?.discountPercent ?? 8),
-      DIAMOND: String(config.tiers.find((t) => t.tier === 'DIAMOND')?.discountPercent ?? 12),
-    })
     setIsModalOpen(true)
-  }
-
-  const handleSaveConfig = async (e: FormEvent) => {
-    e.preventDefault()
-    setIsSaving(true)
-
-    try {
-      const nextPayload: LoyaltyConfigData = {
-        amountPerPoint: Number(amountPerPointInput),
-        redemptionValuePerPoint: config.redemptionValuePerPoint ?? 100,
-        tiers: [
-          {
-            ...config.tiers[0],
-            tier: 'BRONZE',
-            minSpend: 0,
-            discountPercent: Number(discountInputs.BRONZE || 0),
-          },
-          {
-            ...config.tiers[1],
-            tier: 'SILVER',
-            minSpend: Number(silverSpendInput),
-            discountPercent: Number(discountInputs.SILVER || 0),
-          },
-          {
-            ...config.tiers[2],
-            tier: 'GOLD',
-            minSpend: Number(goldSpendInput),
-            discountPercent: Number(discountInputs.GOLD || 0),
-          },
-          {
-            ...config.tiers[3],
-            tier: 'DIAMOND',
-            minSpend: Number(diamondSpendInput),
-            discountPercent: Number(discountInputs.DIAMOND || 0),
-          },
-        ],
-      }
-
-      const res = await promotionsService.updateLoyaltyConfig(nextPayload)
-      setConfig(res.data)
-      setIsModalOpen(false)
-      toast.success(
-        res.message ||
-          'Lưu cấu hình tích điểm & ngưỡng hạng thẻ thành công (PUT /api/v1/loyalty-config)'
-      )
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Không thể lưu cấu hình hạng thẻ'))
-    } finally {
-      setIsSaving(false)
-    }
   }
 
   const bronzeTier = config.tiers.find((t) => t.tier === 'BRONZE')
@@ -183,7 +102,7 @@ export function LoyaltyPage() {
         {/* Point Conversion Rate Box */}
         <div
           onClick={() => openEditConfig()}
-          title="Bấm để cập nhật tỷ lệ quy đổi điểm (PUT /api/v1/loyalty-config)"
+          title="Bấm để cập nhật tỷ lệ quy đổi điểm"
           className="rounded-2xl bg-white border border-[#ead6c8] p-4 sm:p-5 shadow-xs flex flex-wrap sm:flex-nowrap items-center gap-5 cursor-pointer hover:border-[#c97252] transition"
         >
           <div className="flex items-center gap-3.5 pr-4 sm:border-r border-[#efe1d7]">
@@ -419,164 +338,16 @@ export function LoyaltyPage() {
         </div>
       </div>
 
-      {/* Modal: PUT /api/v1/loyalty-config (UC-CUS-09) */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden border border-[#ead9ce] shadow-2xl">
-            <div className="bg-[#f9ebe2] px-6 py-4 flex items-center justify-between border-b border-[#edd9cd]">
-              <div>
-                <h3 className="text-base font-extrabold text-[#221712]">
-                  Cập nhật cấu hình tích điểm & Hạng thẻ
-                </h3>
-                <p className="text-[11px] font-mono text-[#7c6356]">
-                  PUT /api/v1/loyalty-config{' '}
-                  {focusedTier ? `· Đang chọn: ${focusedTier}` : ''}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="rounded-lg p-1.5 text-[#5e473b] hover:bg-black/5 cursor-pointer"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveConfig} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-[#221712]">
-                  Số tiền quy đổi thành 1 điểm (amountPerPoint - VNĐ) *
-                </label>
-                <NumberInput
-                  type="number"
-                  min={1}
-                  step={1000}
-                  value={amountPerPointInput}
-                  onChange={(e) => setAmountPerPointInput(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl bg-[#fcf7f4] border border-[#e5d2c6] px-4 py-2.5 font-mono text-sm font-bold text-[#9a3b20] outline-none focus:border-[#d57252]"
-                  required
-                />
-                <p className="mt-1 text-[11px] text-[#8a7062]">
-                  earnedPoints = floor(eligibleSpend / amountPerPoint)
-                </p>
-              </div>
-
-              <div className="pt-2 border-t border-[#f2e6de] space-y-3">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#8c673a]">
-                  Ngưỡng chi tiêu tích lũy 4 hạng thẻ (minSpend tăng dần)
-                </p>
-
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <label className="block font-bold text-[#5e473b]">
-                      1. Hạng ĐỒNG (BRONZE)
-                    </label>
-                    <NumberInput
-                      type="number"
-                      value={0}
-                      disabled
-                      className="mt-1 w-full rounded-xl bg-[#f1ebe6] border border-[#e2d3c9] px-3.5 py-2 font-mono font-bold text-[#7c6356] cursor-not-allowed"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-[#221712]">
-                      2. Hạng BẠC (SILVER) *
-                    </label>
-                    <NumberInput
-                      type="number"
-                      min={1}
-                      step={500000}
-                      value={silverSpendInput}
-                      onChange={(e) => setSilverSpendInput(e.target.value)}
-                      className="mt-1 w-full rounded-xl bg-[#fcf7f4] border border-[#e5d2c6] px-3.5 py-2 font-mono font-bold text-[#221712]"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-[#221712]">
-                      3. Hạng VÀNG (GOLD) *
-                    </label>
-                    <NumberInput
-                      type="number"
-                      min={1}
-                      step={1000000}
-                      value={goldSpendInput}
-                      onChange={(e) => setGoldSpendInput(e.target.value)}
-                      className="mt-1 w-full rounded-xl bg-[#fcf7f4] border border-[#e5d2c6] px-3.5 py-2 font-mono font-bold text-[#221712]"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-[#221712]">
-                      4. Hạng KIM CƯƠNG (DIAMOND) *
-                    </label>
-                    <NumberInput
-                      type="number"
-                      min={1}
-                      step={1000000}
-                      value={diamondSpendInput}
-                      onChange={(e) => setDiamondSpendInput(e.target.value)}
-                      className="mt-1 w-full rounded-xl bg-[#fcf7f4] border border-[#e5d2c6] px-3.5 py-2 font-mono font-bold text-[#221712]"
-                      required
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-[#f2e6de] space-y-3">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#8c673a]">
-                  % giảm giá từng hạng (tầng 2, áp lên mọi đơn của khách hạng đó)
-                </p>
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  {([['BRONZE', 'Hạng ĐỒNG'], ['SILVER', 'Hạng BẠC'], ['GOLD', 'Hạng VÀNG'], ['DIAMOND', 'Hạng KIM CƯƠNG']] as const).map(([code, label]) => (
-                    <div key={code}>
-                      <label htmlFor={`discount-${code}`} className="block font-bold text-[#221712]">
-                        % giảm {label}
-                      </label>
-                      <NumberInput
-                        id={`discount-${code}`}
-                        type="number"
-                        min={0}
-                        max={100}
-                        step={1}
-                        value={discountInputs[code]}
-                        onChange={(e) => setDiscountInputs((prev) => ({ ...prev, [code]: e.target.value }))}
-                        className="mt-1 w-full rounded-xl bg-[#fcf7f4] border border-[#e5d2c6] px-3.5 py-2 font-mono font-bold text-[#221712]"
-                        required
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-[#faf2ec] p-3 text-[11px] text-[#6d5447] leading-relaxed">
-                Lưu ý nghiệp vụ: Cấu hình mới chỉ áp dụng cho các đơn hàng
-                COMPLETED sau thời điểm lưu, không tự động tính lại điểm hay hạ
-                hạng của các đơn trước đó.
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-[#e3d2c7] text-xs font-bold text-[#543e33]"
-                >
-                  Hủy bỏ
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="px-5 py-2.5 rounded-xl bg-[#d97757] hover:bg-[#c46344] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
-                >
-                  {isSaving ? 'Đang lưu...' : 'Lưu cấu hình hạng thẻ'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <LoyaltyConfigModal
+          config={config}
+          focusTier={focusedTier}
+          onClose={() => setIsModalOpen(false)}
+          onSaved={(next) => {
+            setConfig(next)
+            setIsModalOpen(false)
+          }}
+        />
       )}
     </div>
   )

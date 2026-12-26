@@ -14,7 +14,7 @@ export const promotionsService = {
     const body = {
       amountPerPoint: Number(payload.amountPerPoint),
       redemptionValuePerPoint: payload.redemptionValuePerPoint,
-      tiers: payload.tiers.map((t) => ({ tier: t.tier, minSpend: Number(t.minSpend) })),
+      tiers: payload.tiers.map((t) => ({ tier: t.tier, minSpend: Number(t.minSpend), discountPercent: t.discountPercent })),
     }
     return apiRequest<LoyaltyConfigData>('/loyalty-config', { method: 'PUT', body: JSON.stringify(body) })
   },
