@@ -7,6 +7,7 @@ import {
   Boxes,
   CheckCircle2,
   Edit3,
+  Eye,
   FolderPlus,
   Layers,
   PlusCircle,
@@ -258,6 +259,7 @@ export function InventoryPage() {
 
   // UC-PROD-14 & UC-PROD-15: Ngừng sử dụng / Khôi phục danh mục
   const handleToggleCategoryStatus = async (cat: CategoryItem) => {
+    if (!canManageProduct) return
     try {
       if (cat.status === 'ACTIVE') {
         const res = await productsService.deactivateCategory(cat.categoryCode)
@@ -281,6 +283,7 @@ export function InventoryPage() {
 
   // UC-PROD-19 & UC-PROD-20: Ngừng sử dụng / Khôi phục thương hiệu
   const handleToggleBrandStatus = async (brand: BrandItem) => {
+    if (!canManageProduct) return
     try {
       if (brand.status === 'ACTIVE') {
         const res = await productsService.deactivateBrand(brand.brandCode)
@@ -310,18 +313,19 @@ export function InventoryPage() {
   return (
     <div className="space-y-6">
       {/* Top Page Title & Action Buttons */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#221712] tracking-tight">
-            Quản lý Sản phẩm, Danh mục & Thương hiệu
+            {canManageProduct ? 'Quản lý Sản phẩm, Danh mục & Thương hiệu' : 'Sản phẩm, Danh mục & Thương hiệu'}
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[#7c6356] max-w-2xl leading-relaxed">
-            Khởi tạo quy cách đóng gói, giá niêm yết, định mức an toàn và cấu
-            trúc chuẩn bị lô xuất nhập trước khi kích hoạt POS.
+            {canManageProduct
+              ? 'Khởi tạo quy cách đóng gói, giá niêm yết, định mức an toàn và cấu trúc chuẩn bị lô xuất nhập trước khi kích hoạt POS.'
+              : 'Tra cứu thông tin sản phẩm, danh mục và thương hiệu. Tài khoản của bạn chỉ có quyền xem.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 xl:shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -333,32 +337,36 @@ export function InventoryPage() {
             <span>Danh mục & Thương hiệu</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleOpenCreateCategory}
-            className="inline-flex items-center gap-2 rounded-2xl bg-white border border-[#e5d2c6] hover:bg-[#faf2ec] px-4 py-2.5 text-xs font-bold text-[#5e3c28] shadow-2xs transition cursor-pointer"
-          >
-            <FolderPlus className="size-4 text-[#9a462d]" />
-            <span>+ Thêm danh mục</span>
-          </button>
+          {canManageProduct && (
+            <>
+              <button
+                type="button"
+                onClick={handleOpenCreateCategory}
+                className="inline-flex items-center gap-2 rounded-2xl bg-white border border-[#e5d2c6] hover:bg-[#faf2ec] px-4 py-2.5 text-xs font-bold text-[#5e3c28] shadow-2xs transition cursor-pointer"
+              >
+                <FolderPlus className="size-4 text-[#9a462d]" />
+                <span>+ Thêm danh mục</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={handleOpenCreateBrand}
-            className="inline-flex items-center gap-2 rounded-2xl bg-white border border-[#e5d2c6] hover:bg-[#faf2ec] px-4 py-2.5 text-xs font-bold text-[#5e3c28] shadow-2xs transition cursor-pointer"
-          >
-            <Tag className="size-4 text-[#9a462d]" />
-            <span>+ Thêm thương hiệu</span>
-          </button>
+              <button
+                type="button"
+                onClick={handleOpenCreateBrand}
+                className="inline-flex items-center gap-2 rounded-2xl bg-white border border-[#e5d2c6] hover:bg-[#faf2ec] px-4 py-2.5 text-xs font-bold text-[#5e3c28] shadow-2xs transition cursor-pointer"
+              >
+                <Tag className="size-4 text-[#9a462d]" />
+                <span>+ Thêm thương hiệu</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={handleOpenCreateProduct}
-            className="inline-flex items-center gap-2 rounded-2xl bg-[#da7756] hover:bg-[#c46343] text-white px-5 py-3 text-xs sm:text-sm font-bold shadow-[0_10px_20px_-6px_rgba(218,119,86,0.55)] transition cursor-pointer"
-          >
-            <PlusCircle className="size-4" />
-            <span>Thêm sản phẩm mới</span>
-          </button>
+              <button
+                type="button"
+                onClick={handleOpenCreateProduct}
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#da7756] hover:bg-[#c46343] text-white px-5 py-3 text-xs sm:text-sm font-bold shadow-[0_10px_20px_-6px_rgba(218,119,86,0.55)] transition cursor-pointer"
+              >
+                <PlusCircle className="size-4" />
+                <span>Thêm sản phẩm mới</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -487,7 +495,7 @@ export function InventoryPage() {
       </div>
 
       {/* Filter & Search Toolbar (UC-PROD-04) */}
-      <div className="rounded-3xl bg-white border border-[#ead9ce] p-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+      <div className="rounded-3xl bg-white border border-[#ead9ce] p-3 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="size-4 text-[#9a7e70] absolute left-4 top-3" />
           <input
@@ -574,14 +582,14 @@ export function InventoryPage() {
           <table className="w-full border-collapse text-left text-sm font-normal text-ink">
             <thead>
               <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
-                <th className="whitespace-nowrap px-3 py-2.5">Sản phẩm &amp; quy chuẩn</th>
-                <th className="whitespace-nowrap px-3 py-2.5">Mã SKU &amp; Barcode</th>
-                <th className="whitespace-nowrap px-3 py-2.5">Thương hiệu / Nhóm</th>
-                <th className="whitespace-nowrap px-3 py-2.5">Quy cách</th>
-                <th className="whitespace-nowrap px-2.5 py-2.5 text-right">Tổng tồn</th>
-                <th className="whitespace-nowrap px-2.5 py-2.5 text-right">SL trưng bày</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-right">Giá niêm yết</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-right">Thao tác</th>
+                <th className="px-3 py-2.5">Sản phẩm &amp; quy chuẩn</th>
+                <th className="px-3 py-2.5">Mã SKU &amp; Barcode</th>
+                <th className="px-3 py-2.5">Thương hiệu / Nhóm</th>
+                <th className="px-3 py-2.5">Quy cách</th>
+                <th className="px-2.5 py-2.5 text-right">Tổng tồn</th>
+                <th className="px-2.5 py-2.5 text-right">SL trưng bày</th>
+                <th className="px-3 py-2.5 text-right">Giá niêm yết</th>
+                <th className="px-3 py-2.5 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line text-sm">
@@ -594,14 +602,14 @@ export function InventoryPage() {
                   <tr
                     key={prod.sku}
                     onClick={() => handleOpenEditProduct(prod)}
-                    title="Bấm để xem chi tiết hoặc chỉnh sửa sản phẩm"
+                    title={canManageProduct ? 'Bấm để xem chi tiết hoặc chỉnh sửa sản phẩm' : 'Bấm để xem chi tiết sản phẩm'}
                     className={`group cursor-pointer transition-colors hover:bg-accent-soft/30 ${prod.status === 'DISCONTINUED' ? 'bg-neutral-soft/40 opacity-70' : ''
                       }`}
                   >
                     {/* Column 1: Product Thumbnail + Name + Description */}
                     <td className="max-w-[260px] whitespace-normal px-3 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <ProductThumbnail product={prod} />
+                        <div className="hidden shrink-0 xl:block"><ProductThumbnail product={prod} /></div>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <p className="line-clamp-2 font-medium leading-snug text-ink" title={prod.productName}>
@@ -629,18 +637,18 @@ export function InventoryPage() {
                     </td>
 
                     {/* Column 2: SKU & Barcode EAN */}
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono">
+                    <td className="px-3 py-2.5 font-mono">
                       <p className="text-xs font-medium text-ink">
                         {prod.sku}
                       </p>
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
-                        <Barcode className="size-3.5 text-muted" />
+                        <Barcode className="hidden size-3.5 text-muted xl:block" />
                         <span>{prod.barcode || '8935001234567'}</span>
                       </p>
                     </td>
 
                     {/* Column 3: Brand / Category */}
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td className="px-3 py-2.5">
                       <span className="inline-block rounded-lg bg-neutral-soft px-2 py-0.5 text-xs font-medium text-ink-soft">
                         {prod.brandName || prod.brandCode}
                       </span>
@@ -650,7 +658,7 @@ export function InventoryPage() {
                     </td>
 
                     {/* Column 4: Packaging Spec */}
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td className="px-3 py-2.5">
                       <p className="text-sm text-ink">
                         {prod.unit} {prod.volume}
                       </p>
@@ -661,7 +669,7 @@ export function InventoryPage() {
 
                     {/* Column 5: Total stock */}
                     <td className="whitespace-nowrap px-2.5 py-2.5 text-right">
-                      <div className="inline-flex items-center justify-end gap-2">
+                      <div className="inline-flex flex-col items-end justify-end gap-1">
                         <p className="tabular-nums text-ink">
                           {prod.currentStock ?? 0}
                         </p>
@@ -697,16 +705,17 @@ export function InventoryPage() {
                     {/* Column 6: Actions */}
                     <td className="whitespace-nowrap px-3 py-2.5 text-right">
                       <div
-                        className="inline-flex items-center justify-end gap-1"
+                        className="inline-flex flex-col items-center justify-end gap-1 xl:flex-row"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
                           type="button"
-                          title="Xem chi tiết & Cập nhật"
+                          title={canManageProduct ? 'Xem chi tiết & Cập nhật' : 'Xem chi tiết'}
+                          aria-label={`${canManageProduct ? 'Xem và cập nhật' : 'Xem chi tiết'} ${prod.productName}`}
                           onClick={() => handleOpenEditProduct(prod)}
                           className="cursor-pointer rounded-xl bg-accent-soft/50 p-2 text-ink-soft transition hover:bg-accent-soft"
                         >
-                          <Edit3 className="size-3.5" />
+                          {canManageProduct ? <Edit3 className="size-3.5" /> : <Eye className="size-3.5" />}
                         </button>
 
                         {canDiscontinueProduct &&
@@ -870,11 +879,13 @@ export function InventoryPage() {
             <div className="bg-[#f9ebe2] px-6 py-4 flex items-center justify-between border-b border-[#edd9cd] shrink-0">
               <div>
                 <h3 className="text-base font-extrabold text-[#221712]">
-                  Quản lý Danh mục Ngành hàng ({categories.length}) & Thương
+                  {canManageProduct ? 'Quản lý Danh mục Ngành hàng' : 'Danh mục Ngành hàng'} ({categories.length}) & Thương
                   hiệu ({brands.length})
                 </h3>
                 <p className="text-[11px] text-[#7c6356] mt-0.5">
-                  Xem danh sách, chi tiết, cập nhật, ngừng sử dụng và khôi phục
+                  {canManageProduct
+                    ? 'Xem danh sách, chi tiết, cập nhật, ngừng sử dụng và khôi phục'
+                    : 'Danh sách tra cứu, chỉ xem'}
                 </p>
               </div>
               <button
@@ -922,13 +933,15 @@ export function InventoryPage() {
                   <span className="font-extrabold uppercase text-[#8c673a]">
                     Danh mục ngành hàng
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleOpenCreateCategory}
-                    className="font-bold text-[#9a462d] hover:underline cursor-pointer"
-                  >
-                    + Thêm danh mục
-                  </button>
+                  {canManageProduct && (
+                    <button
+                      type="button"
+                      onClick={handleOpenCreateCategory}
+                      className="font-bold text-[#9a462d] hover:underline cursor-pointer"
+                    >
+                      + Thêm danh mục
+                    </button>
+                  )}
                 </div>
                 <div className="mt-3 space-y-2.5">
                   {categories.map((cat) => (
@@ -964,36 +977,38 @@ export function InventoryPage() {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          title="Xem chi tiết & Cập nhật danh mục"
-                          onClick={() => handleOpenEditCategory(cat)}
-                          className="p-2 rounded-xl bg-white border border-[#e5d2c6] hover:bg-[#f6eae2] text-[#6d4934] cursor-pointer"
-                        >
-                          <Edit3 className="size-3.5" />
-                        </button>
+                      {canManageProduct && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            title="Xem chi tiết & Cập nhật danh mục"
+                            onClick={() => handleOpenEditCategory(cat)}
+                            className="p-2 rounded-xl bg-white border border-[#e5d2c6] hover:bg-[#f6eae2] text-[#6d4934] cursor-pointer"
+                          >
+                            <Edit3 className="size-3.5" />
+                          </button>
 
-                        {cat.status === 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            title="Ngừng sử dụng danh mục"
-                            onClick={() => handleToggleCategoryStatus(cat)}
-                            className="p-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 cursor-pointer"
-                          >
-                            <Ban className="size-3.5" />
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            title="Khôi phục danh mục"
-                            onClick={() => handleToggleCategoryStatus(cat)}
-                            className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 cursor-pointer"
-                          >
-                            <CheckCircle2 className="size-3.5" />
-                          </button>
-                        )}
-                      </div>
+                          {cat.status === 'ACTIVE' ? (
+                            <button
+                              type="button"
+                              title="Ngừng sử dụng danh mục"
+                              onClick={() => handleToggleCategoryStatus(cat)}
+                              className="p-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 cursor-pointer"
+                            >
+                              <Ban className="size-3.5" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              title="Khôi phục danh mục"
+                              onClick={() => handleToggleCategoryStatus(cat)}
+                              className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 cursor-pointer"
+                            >
+                              <CheckCircle2 className="size-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1005,13 +1020,15 @@ export function InventoryPage() {
                   <span className="font-extrabold uppercase text-[#8c673a]">
                     Thương hiệu phân phối
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleOpenCreateBrand}
-                    className="font-bold text-[#9a462d] hover:underline cursor-pointer"
-                  >
-                    + Thêm thương hiệu
-                  </button>
+                  {canManageProduct && (
+                    <button
+                      type="button"
+                      onClick={handleOpenCreateBrand}
+                      className="font-bold text-[#9a462d] hover:underline cursor-pointer"
+                    >
+                      + Thêm thương hiệu
+                    </button>
+                  )}
                 </div>
                 <div className="mt-3 space-y-2.5">
                   {brands.map((b) => (
@@ -1047,36 +1064,38 @@ export function InventoryPage() {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          title="Xem chi tiết & Cập nhật thương hiệu"
-                          onClick={() => handleOpenEditBrand(b)}
-                          className="p-2 rounded-xl bg-white border border-[#e5d2c6] hover:bg-[#f6eae2] text-[#6d4934] cursor-pointer"
-                        >
-                          <Edit3 className="size-3.5" />
-                        </button>
+                      {canManageProduct && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            title="Xem chi tiết & Cập nhật thương hiệu"
+                            onClick={() => handleOpenEditBrand(b)}
+                            className="p-2 rounded-xl bg-white border border-[#e5d2c6] hover:bg-[#f6eae2] text-[#6d4934] cursor-pointer"
+                          >
+                            <Edit3 className="size-3.5" />
+                          </button>
 
-                        {b.status === 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            title="Ngừng sử dụng thương hiệu"
-                            onClick={() => handleToggleBrandStatus(b)}
-                            className="p-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 cursor-pointer"
-                          >
-                            <Ban className="size-3.5" />
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            title="Khôi phục thương hiệu"
-                            onClick={() => handleToggleBrandStatus(b)}
-                            className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 cursor-pointer"
-                          >
-                            <CheckCircle2 className="size-3.5" />
-                          </button>
-                        )}
-                      </div>
+                          {b.status === 'ACTIVE' ? (
+                            <button
+                              type="button"
+                              title="Ngừng sử dụng thương hiệu"
+                              onClick={() => handleToggleBrandStatus(b)}
+                              className="p-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 cursor-pointer"
+                            >
+                              <Ban className="size-3.5" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              title="Khôi phục thương hiệu"
+                              onClick={() => handleToggleBrandStatus(b)}
+                              className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 cursor-pointer"
+                            >
+                              <CheckCircle2 className="size-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

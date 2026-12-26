@@ -7,6 +7,7 @@ import {
   PlusSquare,
   Trash2,
   X,
+  Eye,
 } from 'lucide-react'
 import {
   type ChangeEvent,
@@ -131,7 +132,11 @@ export function CreateProductModal({
     () => editingProduct?.status || 'ACTIVE'
   )
 
-  const canDiscontinueProduct = useCan('PRODUCT_MANAGE') && useCan('STOCK_DISPOSAL_APPROVE')
+  const canManageProduct = useCan('PRODUCT_MANAGE')
+  const canApproveDisposal = useCan('STOCK_DISPOSAL_APPROVE')
+  const canDiscontinueProduct = canManageProduct && canApproveDisposal
+  /** Chỉ có PRODUCT_VIEW (Thu ngân): xem chi tiết, khóa mọi ô nhập và ẩn nút ghi. */
+  const readOnly = !canManageProduct
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isUploadingImage, setIsUploadingImage] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -390,6 +395,7 @@ export function CreateProductModal({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (readOnly) return
     setIsSubmitting(true)
 
     const numericPrice = Number(retailPriceDisplay.replace(/\D/g, ''))
@@ -498,10 +504,10 @@ export function CreateProductModal({
         {/* Top Modal Header */}
         <div className="bg-[#f9ebe2] px-6 py-4 flex items-center justify-between border-b border-[#edd9cd] shrink-0">
           <div className="flex items-center gap-2.5">
-            <PlusSquare className="size-5 text-[#9a3b20]" />
+            {readOnly ? <Eye className="size-5 text-[#9a3b20]" /> : <PlusSquare className="size-5 text-[#9a3b20]" />}
             <h3 className="text-base font-semibold text-ink">
               {editingProduct
-                ? `Chi tiết & Cập nhật Sản phẩm (${editingProduct.sku})`
+                ? `${readOnly ? 'Chi tiết sản phẩm' : 'Chi tiết & Cập nhật Sản phẩm'} (${editingProduct.sku})`
                 : 'Khởi tạo Sản phẩm mới'}
             </h3>
           </div>
@@ -521,7 +527,7 @@ export function CreateProductModal({
           className="flex-1 overflow-y-auto flex flex-col justify-between"
           noValidate
         >
-          <div className="p-6 space-y-6">
+          <fieldset disabled={readOnly} className="min-w-0 space-y-6 p-6">
             {/* SECTION 1: THÔNG TIN ĐỊNH DANH & PHÂN LOẠI */}
             <div className="space-y-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">
@@ -548,13 +554,15 @@ export function CreateProductModal({
                     <label className="block text-xs font-medium text-ink-soft">
                       Thương hiệu mỹ phẩm *
                     </label>
-                    <button
-                      type="button"
-                      onClick={onOpenCreateBrand}
-                      className="text-xs font-medium text-accent hover:underline cursor-pointer"
-                    >
-                      + Thêm thương hiệu mới
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={onOpenCreateBrand}
+                        className="text-xs font-medium text-accent hover:underline cursor-pointer"
+                      >
+                        + Thêm thương hiệu mới
+                      </button>
+                    )}
                   </div>
                   <select
                     value={brandCode}
@@ -578,13 +586,15 @@ export function CreateProductModal({
                     <label className="block text-xs font-medium text-ink-soft">
                       Mã danh mục nội bộ *
                     </label>
-                    <button
-                      type="button"
-                      onClick={onOpenCreateCategory}
-                      className="text-xs font-medium text-accent hover:underline cursor-pointer"
-                    >
-                      + Tạo danh mục
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={onOpenCreateCategory}
+                        className="text-xs font-medium text-accent hover:underline cursor-pointer"
+                      >
+                        + Tạo danh mục
+                      </button>
+                    )}
                   </div>
                   <select
                     value={categoryCode}
@@ -606,9 +616,11 @@ export function CreateProductModal({
                     <label className="block text-xs font-medium text-ink-soft">
                       Mã SKU nội bộ *
                     </label>
-                    <span className="text-[11px] font-normal text-muted">
-                      (Có thể tự chỉnh sửa)
-                    </span>
+                    {!readOnly && (
+                      <span className="text-[11px] font-normal text-muted">
+                        (Có thể tự chỉnh sửa)
+                      </span>
+                    )}
                   </div>
                   <input
                     type="text"
@@ -625,14 +637,16 @@ export function CreateProductModal({
                     <label className="block text-xs font-medium text-ink-soft">
                       Mã vạch quốc tế (EAN-13)
                     </label>
-                    <button
-                      type="button"
-                      onClick={handleGenerateBarcode}
-                      title="Sinh mã vạch EAN-13 ngẫu nhiên"
-                      className="text-[#6e564a] hover:text-[#9a462d] cursor-pointer"
-                    >
-                      <Barcode className="size-4" />
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={handleGenerateBarcode}
+                        title="Sinh mã vạch EAN-13 ngẫu nhiên"
+                        className="text-[#6e564a] hover:text-[#9a462d] cursor-pointer"
+                      >
+                        <Barcode className="size-4" />
+                      </button>
+                    )}
                   </div>
                   <input
                     type="text"
@@ -726,7 +740,7 @@ export function CreateProductModal({
                   <label className="block text-xs font-medium text-ink-soft">
                     Loại da thích hợp *
                   </label>
-                  <span className="text-[11px] text-muted">Có thể chọn nhiều tiêu chí hoặc chọn Tất cả</span>
+                  {!readOnly && <span className="text-[11px] text-muted">Có thể chọn nhiều tiêu chí hoặc chọn Tất cả</span>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {SKIN_OPTIONS.map((s) => (
@@ -765,7 +779,7 @@ export function CreateProductModal({
                     <label className="block text-xs font-medium text-ink-soft">
                       Giá bán lẻ niêm yết (VND) *
                     </label>
-                    {editingProduct && (
+                    {editingProduct && !readOnly && (
                       <span className="text-[11px] font-normal text-muted">
                         Áp dụng cho đơn lập sau khi lưu
                       </span>
@@ -912,19 +926,24 @@ export function CreateProductModal({
                   onChange={handleImageUpload}
                   className="hidden"
                 />
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  className="mt-1.5 rounded-2xl bg-[#fceddf]/70 hover:bg-[#fae3d0] border border-dashed border-[#dfb9a3] p-6 text-center cursor-pointer transition"
-                >
-                  <CloudUpload className="size-7 text-[#7d5a3b] mx-auto" />
-                  <p className="mt-2 text-sm font-medium text-ink">
-                    Kéo thả ảnh hoặc bấm để tải lên
-                  </p>
-                  <p className="mt-1 text-xs text-[#695246]">
-                    Hỗ trợ JPG, PNG, WebP tối đa 5 ảnh/lần, mỗi ảnh tối đa 5MB
-                  </p>
-                </div>
+                {!readOnly && (
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="mt-1.5 rounded-2xl bg-[#fceddf]/70 hover:bg-[#fae3d0] border border-dashed border-[#dfb9a3] p-6 text-center cursor-pointer transition"
+                  >
+                    <CloudUpload className="size-7 text-[#7d5a3b] mx-auto" />
+                    <p className="mt-2 text-sm font-medium text-ink">
+                      Kéo thả ảnh hoặc bấm để tải lên
+                    </p>
+                    <p className="mt-1 text-xs text-[#695246]">
+                      Hỗ trợ JPG, PNG, WebP tối đa 5 ảnh/lần, mỗi ảnh tối đa 5MB
+                    </p>
+                  </div>
+                )}
 
+                {readOnly && images.length === 0 && (
+                  <p className="mt-1.5 text-sm text-muted">Chưa có hình ảnh.</p>
+                )}
                 {images.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2.5">
                     {images.map((img, idx) => (
@@ -940,21 +959,23 @@ export function CreateProductModal({
                         <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 text-white font-mono text-[9px]">
                           #{img.imageId}
                         </span>
-                        <button
-                          type="button"
-                          title={`Xóa hình ảnh #${img.imageId}`}
-                          onClick={() => handleDeleteImage(img, idx)}
-                          className="absolute top-1 right-1 size-6 rounded-full bg-red-600/90 hover:bg-red-700 text-white grid place-items-center opacity-0 group-hover:opacity-100 transition cursor-pointer"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            title={`Xóa hình ảnh #${img.imageId}`}
+                            onClick={() => handleDeleteImage(img, idx)}
+                            className="absolute top-1 right-1 size-6 rounded-full bg-red-600/90 hover:bg-red-700 text-white grid place-items-center opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
                 )}
               </div>
             </div>
-          </div>
+          </fieldset>
 
           {/* Sticky Modal Footer */}
           <div className="bg-[#f9ebe2] px-6 py-4 flex items-center justify-between border-t border-[#edd9cd] shrink-0">
@@ -963,20 +984,22 @@ export function CreateProductModal({
               onClick={onClose}
               className="px-6 py-2.5 rounded-2xl bg-[#a3a3a3] hover:bg-[#8f8f8f] text-black font-semibold text-sm transition cursor-pointer"
             >
-              Hủy bỏ
+              {readOnly ? 'Đóng' : 'Hủy bỏ'}
             </button>
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-6 py-2.5 rounded-2xl bg-[#d97757] hover:bg-[#c46344] text-white font-semibold text-sm shadow-sm transition cursor-pointer disabled:opacity-60"
-            >
-              {isSubmitting
-                ? 'Đang lưu...'
-                : editingProduct
-                  ? 'Lưu cập nhật sản phẩm'
-                  : 'Lưu & Tiếp tục tạo'}
-            </button>
+            {!readOnly && (
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-6 py-2.5 rounded-2xl bg-[#d97757] hover:bg-[#c46344] text-white font-semibold text-sm shadow-sm transition cursor-pointer disabled:opacity-60"
+              >
+                {isSubmitting
+                  ? 'Đang lưu...'
+                  : editingProduct
+                    ? 'Lưu cập nhật sản phẩm'
+                    : 'Lưu & Tiếp tục tạo'}
+              </button>
+            )}
           </div>
         </form>
       </div>
