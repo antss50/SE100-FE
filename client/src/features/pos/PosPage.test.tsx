@@ -141,7 +141,6 @@ describe('PaymentPanel: Sticky thanh toán và làm tròn', () => {
         savingDraft={false}
         onComplete={vi.fn()}
         onSaveDraft={vi.fn()}
-        onReturn={vi.fn()}
       />
     )
 
@@ -171,7 +170,6 @@ describe('PaymentPanel: Sticky thanh toán và làm tròn', () => {
         savingDraft={false}
         onComplete={vi.fn()}
         onSaveDraft={vi.fn()}
-        onReturn={vi.fn()}
       />
     )
     expect(screen.getByText('425.000 đ')).toBeDefined()

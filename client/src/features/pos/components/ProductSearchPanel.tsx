@@ -75,7 +75,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
     'w-full rounded-xl border border-line bg-white py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:bg-neutral-soft'
 
   return (
-    <section className="flex min-h-0 flex-col rounded-2xl border border-line bg-white" aria-label="Chọn sản phẩm">
+    <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-white" aria-label="Chọn sản phẩm">
       {/* Ô tìm kiếm từ khóa và quét Barcode */}
       <div className="grid gap-3 border-b border-line p-4 md:grid-cols-[2fr_1fr]">
         <label className="relative">
@@ -137,7 +137,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
       </div>
 
       {/* Danh sách bảng sản phẩm */}
-      <div ref={tableContainerRef} className="min-h-0 flex-1 overflow-auto">
+      <div ref={tableContainerRef} className="@container min-h-0 flex-1 overflow-y-auto">
         {isLoading ? (
           <LoadingState />
         ) : error ? (
@@ -147,8 +147,8 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
             <caption className="sr-only">Sản phẩm bán được</caption>
             <thead className="sticky top-0 z-10 border-b border-line bg-accent-soft/60 text-left text-xs font-semibold text-muted">
               <tr>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold">Sản phẩm</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">
+                <th className="px-3 py-3 font-semibold">Sản phẩm</th>
+                <th className="px-3 py-3 text-right font-semibold">
                   <button
                     type="button"
                     disabled={disabled}
@@ -166,10 +166,10 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                     )}
                   </button>
                 </th>
-                <th className="whitespace-nowrap px-3 py-3 font-semibold">Lô FEFO</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">Tồn</th>
-                <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">Trưng bày</th>
-                <th className="whitespace-nowrap px-3 py-3 font-semibold">HSD</th>
+                <th className="hidden px-3 py-3 font-semibold @lg:table-cell">Lô FEFO</th>
+                <th className="px-3 py-3 text-right font-semibold">Tồn</th>
+                <th className="hidden px-3 py-3 text-right font-semibold @lg:table-cell">Trưng bày</th>
+                <th className="px-3 py-3 font-semibold">HSD</th>
               </tr>
             </thead>
             <tbody>
@@ -193,7 +193,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                     }}
                     onFocus={() => setSelectedProductId(p.id)}
                   >
-                    <td className="whitespace-nowrap px-4 py-2.5">
+                    <td className="px-3 py-2.5">
                       <button
                         type="button"
                         disabled={disabled}
@@ -212,22 +212,26 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
                         {p.brandName && ` · ${p.brandName}`}
                         {p.categoryName && ` · ${p.categoryName}`}
                       </p>
+                      {/* Khung hẹp ẩn cột Lô FEFO và Trưng bày, nên đưa xuống dòng phụ. */}
+                      <p className="text-xs text-muted @lg:hidden">
+                        {`Lô ${p.firstLotCode ?? '—'} · Trưng bày ${formatNumber(p.displayQty)}`}
+                      </p>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-ink">
                       {formatCurrency(p.retailPrice)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-ink-soft">
+                    <td className="hidden px-3 py-2.5 font-mono text-xs text-ink-soft @lg:table-cell">
                       {p.firstLotCode ?? '—'}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
                       {formatNumber(p.sellableQty)}
                     </td>
-                    <td className={`whitespace-nowrap px-3 py-2.5 text-right tabular-nums ${p.displayQty === 0 ? 'text-danger' : ''}`}>
+                    <td className={`hidden whitespace-nowrap px-3 py-2.5 text-right tabular-nums @lg:table-cell ${p.displayQty === 0 ? 'text-danger' : ''}`}>
                       {formatNumber(p.displayQty)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <span>{formatDate(p.firstLotExpDate)}</span>
+                    <td className="px-3 py-2.5 text-xs">
+                      <div className="flex flex-col items-start gap-1">
+                        <span className="whitespace-nowrap">{formatDate(p.firstLotExpDate)}</span>
                         {p.nearExpiry && (
                           <StatusBadge tone="warning">Cận hạn</StatusBadge>
                         )}
@@ -238,7 +242,7 @@ export function ProductSearchPanel({ searchRef, scanRef, disabled, onAdd }: Prod
               })}
               {products.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted">
+                  <td colSpan={6} className="px-3 py-10 text-center text-sm text-muted">
                     <p>Không có sản phẩm bán được phù hợp.</p>
                     {hasActiveFilters && (
                       <button

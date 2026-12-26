@@ -1,10 +1,12 @@
-import { Banknote, CreditCard, FileClock, Landmark, Printer, Undo2 } from 'lucide-react'
-import { useState } from 'react'
-import { useCan } from '../../../app/usePermission'
-import { Button } from '../../../components/ui'
+import { Banknote, ChevronDown, CreditCard, Landmark, Printer, QrCode } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Button, cn } from '../../../components/ui'
+import { cashSuggestions } from '../../../domain/pos/cash-suggestions'
 import { PAYMENT_METHOD_LABELS, type OrderQuote, type PaymentMethod } from '../../../types/pos'
-import { formatCurrency, settlementAmount } from '../../../utils/format'
+import { formatCurrency, formatNumber, settlementAmount } from '../../../utils/format'
 import { usePosStore } from '../pos-store'
+import { PriceBreakdown } from './PriceBreakdown'
+import { PromotionPanel } from './PromotionPanel'
 
 const METHOD_ICONS: Record<PaymentMethod, typeof Banknote> = { CASH: Banknote, BANK_TRANSFER: Landmark, CARD: CreditCard }
 
@@ -16,126 +18,81 @@ interface PaymentPanelProps {
   savingDraft: boolean
   onComplete: () => void
   onSaveDraft: () => void
-  onReturn: () => void
 }
 
 /**
- * POS-03: tổng tiền, voucher, phương thức thanh toán (1 phương thức/đơn, luật 38),
- * chặn hoàn tất khi tiền mặt thiếu (luật 39).
- * - Chỉ làm tròn tiền phải trả khi thanh toán tiền mặt.
- * - Cố định phương thức thanh toán, tổng tiền và tiền khách đưa / thiếu / thừa khi cuộn trang.
+ * POS-03: ưu đãi, tổng tiền, phương thức thanh toán (1 phương thức/đơn, luật 38),
+ * chặn hoàn tất khi tiền mặt thiếu (luật 39). Chỉ làm tròn tiền phải trả khi thanh toán tiền mặt.
  */
-export function PaymentPanel({ quote, quoting, disabled, completing, savingDraft, onComplete, onSaveDraft, onReturn }: PaymentPanelProps) {
-  const canVoucher = useCan('PROMOTION_APPLY_VOUCHER')
+export function PaymentPanel({ quote, quoting, disabled, completing, savingDraft, onComplete, onSaveDraft }: PaymentPanelProps) {
+  const breakdownId = useId()
   const itemCount = usePosStore((s) => s.items.length)
-  const voucherCode = usePosStore((s) => s.voucherCode)
-  const setVoucher = usePosStore((s) => s.setVoucher)
   const method = usePosStore((s) => s.paymentMethod)
   const setPayment = usePosStore((s) => s.setPayment)
   const received = usePosStore((s) => s.amountReceived)
   const setReceived = usePosStore((s) => s.setReceived)
-  const exchangeReturnId = usePosStore((s) => s.exchangeReturnId)
-  const [voucherInput, setVoucherInput] = useState(voucherCode)
+  const isExchange = usePosStore((s) => s.exchangeReturnId !== null)
+  const [showBreakdown, setShowBreakdown] = useState(false)
 
   const rawDue = quote?.amountDue ?? 0
   const due = settlementAmount(rawDue, method)
-  const roundingAdjustment = due - rawDue
-  const goodsTotal = quote?.lines.reduce((sum, line) => sum + line.lineTotal, 0) ?? 0
-  const displayOrderDiscount = quote?.orderDiscountAmount ?? 0
-
+  const discount = quote?.discountAmount ?? 0
   const receivedNumber = Number(received) || 0
   const cashShort = method === 'CASH' && receivedNumber < due
   const hasIssues = (quote?.issues.length ?? 0) > 0
   const canComplete = !disabled && itemCount > 0 && Boolean(quote) && !quoting && !hasIssues && !cashShort && due >= 0
-  const tier1 = [...new Set((quote?.lines ?? []).map((l) => l.linePromotionName).filter((n): n is string => Boolean(n)))]
-
-  const row = (label: string, value: number, tone?: 'discount') => (
-    <div className="flex justify-between text-sm">
-      <span className="text-muted">{label}</span>
-      <span className={tone === 'discount' && value > 0 ? 'font-semibold text-success' : 'font-semibold text-ink'}>
-        {tone === 'discount' && value > 0 ? '−' : ''}
-        {formatCurrency(value)}
-      </span>
-    </div>
-  )
 
   return (
-    <section className="relative space-y-4 rounded-2xl border border-line bg-white p-4" aria-label="Thanh toán">
-      {/* Ô nhập mã giảm giá / voucher */}
-      {canVoucher && (
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            setVoucher(voucherInput.trim().toUpperCase())
-          }}
-        >
-          <label className="flex-1">
-            <span className="sr-only">Mã voucher</span>
-            <input
-              value={voucherInput}
-              disabled={disabled}
-              onChange={(e) => setVoucherInput(e.target.value)}
-              placeholder="Mã voucher"
-              className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm uppercase outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-            />
-          </label>
-          <Button type="submit" variant="secondary" size="sm" disabled={disabled}>
-            Áp mã
-          </Button>
-        </form>
-      )}
-
-      {/* Thông tin khuyến mãi 4 tầng */}
-      <div className="rounded-xl bg-accent-soft/60 p-3 text-xs" aria-label="Khuyến mãi đang áp dụng">
-        <p className="mb-1.5 font-bold text-accent">Khuyến mãi 4 tầng</p>
-        <ul className="space-y-1 text-ink-soft">
-          <li>T1 · {tier1.length ? tier1.join('; ') : 'Chưa có khuyến mãi dòng hàng'}</li>
-          <li>T2 · Hạng thẻ: {quote && quote.tierDiscountAmount > 0 ? `−${formatCurrency(quote.tierDiscountAmount)}` : 'không có'}</li>
-          <li>
-            T3 ·{' '}
-            {quote?.orderPromotionName
-              ? `${quote.orderPromotionName}: −${formatCurrency(displayOrderDiscount)}`
-              : 'Chưa đạt khuyến mãi đơn hàng'}
-          </li>
-          <li>T4 · Điểm: {quote && quote.pointsUsed > 0 ? `−${formatCurrency(quote.pointsDiscountAmount)}` : 'không dùng'}</li>
-        </ul>
-        {quote?.messages.map((m) => (
-          <p key={m} className="mt-1.5 font-medium text-warning">
-            {m}
-          </p>
-        ))}
-        {quote?.issues.map((i) => (
-          <p key={i.message} className="mt-1.5 font-semibold text-danger">
-            {i.message}
-          </p>
-        ))}
+    <section className="shrink-0 border-t border-line" aria-label="Thanh toán">
+      <div className="p-3 pb-2">
+        <PromotionPanel quote={quote} quoting={quoting} disabled={disabled} />
       </div>
 
-      {/* Chi tiết tính tiền */}
-      <div className="space-y-1.5">
-        {row('Giá niêm yết', quote?.subtotalAmount ?? 0)}
-        {row('Giảm khuyến mãi dòng hàng', quote?.lineDiscountAmount ?? 0, 'discount')}
-        {row('Giảm hạng thẻ', quote?.tierDiscountAmount ?? 0, 'discount')}
-        {row('Giảm hóa đơn', displayOrderDiscount, 'discount')}
-        {row('Dùng điểm thành viên', quote?.pointsDiscountAmount ?? 0, 'discount')}
-        <div className="border-t border-line pt-2">{row('Tổng tiền hàng', goodsTotal)}</div>
-        {exchangeReturnId !== null && row('Trừ giá trị hàng đổi', quote?.exchangeCreditAmount ?? 0, 'discount')}
-        {roundingAdjustment !== 0 && row('Điều chỉnh làm tròn tiền mặt', roundingAdjustment)}
-        <p className="text-xs text-muted">Đã gồm VAT {formatCurrency(quote?.taxAmount ?? 0)}</p>
-      </div>
-
-      {/* VÙNG CỐ ĐỊNH KHI CUỘN (GÓC DƯỚI PHẢI):
-          - Phương thức thanh toán
-          - Tổng tiền phải trả
-          - Tiền khách đưa / Số tiền còn thiếu/thừa (đối với tiền mặt)
-          - Nút hoàn tất hóa đơn & thao tác phụ
-      */}
+      {/* Dính đáy cột đơn hàng: tổng tiền và nút hoàn tất không bao giờ trôi khỏi màn hình */}
       <div
-        className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-2 space-y-3 rounded-b-2xl border-t border-line bg-white/98 p-4 shadow-[0_-8px_20px_rgba(0,0,0,0.08)] backdrop-blur-xs"
+        className="sticky bottom-0 z-20 space-y-2 rounded-b-2xl bg-white px-3 pb-3"
         aria-label="Khu vực chốt thanh toán cố định"
       >
-        <div role="radiogroup" aria-label="Phương thức thanh toán" className="grid grid-cols-3 gap-2">
+        <PriceBreakdown
+          id={breakdownId}
+          open={showBreakdown}
+          quote={quote}
+          isExchange={isExchange}
+          roundingAdjustment={due - rawDue}
+          roundingNote={
+            method === 'CASH' ? 'Tiền mặt · làm tròn đến 1.000 đ' : `${PAYMENT_METHOD_LABELS[method]} · không làm tròn`
+          }
+        />
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-accent-soft px-3 py-2">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-accent">Tổng tiền phải trả</p>
+            <button
+              type="button"
+              aria-expanded={showBreakdown}
+              aria-controls={breakdownId}
+              onClick={() => setShowBreakdown((v) => !v)}
+              onBlur={() => setShowBreakdown(false)}
+              onKeyDown={(e) => e.key === 'Escape' && setShowBreakdown(false)}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs text-ink-soft hover:underline"
+            >
+              {discount > 0 ? <span className="font-semibold text-success">Đã giảm {formatCurrency(discount)}</span> : 'Chi tiết'}
+              <ChevronDown className={cn('size-3.5 transition-transform', !showBreakdown && 'rotate-180')} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="text-right">
+            <p
+              className={cn('text-2xl font-extrabold leading-tight tabular-nums text-accent transition-opacity', quoting && 'opacity-50')}
+              aria-live="polite"
+            >
+              {formatCurrency(due)}
+            </p>
+            {quote && quote.pointsToEarn > 0 && (
+              <p className="text-xs text-muted">Tích {formatNumber(quote.pointsToEarn)} điểm</p>
+            )}
+          </div>
+        </div>
+
+        <div role="radiogroup" aria-label="Phương thức thanh toán" className="grid grid-cols-3 gap-1.5">
           {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => {
             const Icon = METHOD_ICONS[m]
             return (
@@ -146,74 +103,98 @@ export function PaymentPanel({ quote, quoting, disabled, completing, savingDraft
                 aria-checked={method === m}
                 disabled={disabled}
                 onClick={() => setPayment(m)}
-                className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold cursor-pointer transition ${
-                  method === m ? 'border-accent bg-accent text-white shadow-2xs' : 'border-line bg-white text-ink-soft hover:bg-card'
-                }`}
+                className={cn(
+                  'flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60',
+                  method === m ? 'border-accent bg-accent text-white' : 'border-line bg-white text-ink-soft hover:bg-card'
+                )}
               >
-                <Icon className="size-4" aria-hidden="true" />
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
                 {PAYMENT_METHOD_LABELS[m]}
               </button>
             )
           })}
         </div>
 
-        <div className="rounded-xl bg-accent-soft p-3.5 text-center">
-          <p className="text-xs font-semibold uppercase tracking-wider text-accent">Tổng tiền phải trả</p>
-          <p className="mt-0.5 text-2xl sm:text-3xl font-extrabold text-accent" aria-live="polite">
-            {formatCurrency(due)}
-          </p>
-          <p className="mt-0.5 text-xs text-accent">
-            {method === 'CASH' ? 'Tiền mặt · làm tròn đến 1.000 đ' : `${PAYMENT_METHOD_LABELS[method]} · không làm tròn`}
-          </p>
-          {quote && quote.pointsToEarn > 0 && (
-            <p className="mt-0.5 text-xs text-muted">Tích {quote.pointsToEarn} điểm khi hoàn tất</p>
-          )}
-        </div>
-
         {method === 'CASH' && (
-          <div className="space-y-1.5 rounded-xl border border-line bg-card/60 p-3">
-            <label className="block text-xs font-semibold text-ink-soft" htmlFor="pos-received">
-              Tiền khách đưa (đ)
-            </label>
-            <input
-              id="pos-received"
-              type="text"
-              inputMode="numeric"
-              value={received ? received.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''}
-              disabled={disabled}
-              onChange={(e) => setReceived(e.target.value.replace(/\D/g, ''))}
-              placeholder="0"
-              className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-            />
-            <p aria-live="polite" className={`text-xs font-semibold ${cashShort ? 'text-danger' : 'text-success'}`}>
-              {cashShort
-                ? `Khách đưa thiếu ${formatCurrency(due - receivedNumber)}, chưa thể hoàn tất`
-                : `Tiền thừa trả khách: ${formatCurrency(receivedNumber - due)}`}
-            </p>
+          <div className="space-y-1.5">
+            <div className="flex h-9 items-center rounded-xl border border-line bg-white pl-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
+              <label className="shrink-0 text-xs font-semibold text-ink-soft" htmlFor="pos-received">
+                Tiền khách đưa (đ)
+              </label>
+              <input
+                id="pos-received"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={received ? formatNumber(received) : ''}
+                disabled={disabled}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setReceived(e.target.value.replace(/\D/g, ''))}
+                placeholder="0"
+                className="h-full min-w-0 flex-1 rounded-xl bg-transparent px-3 text-right text-base font-bold tabular-nums text-ink outline-none"
+              />
+            </div>
+            {due > 0 && (
+              <div className="flex gap-1.5" role="group" aria-label="Chọn nhanh tiền khách đưa">
+                {[due, ...cashSuggestions(due)].map((amount) => (
+                  <button
+                    key={amount}
+                    type="button"
+                    disabled={disabled || quoting}
+                    aria-pressed={receivedNumber === amount}
+                    onClick={() => setReceived(String(amount))}
+                    className={cn(
+                      'h-7 flex-1 cursor-pointer rounded-lg border px-1 text-xs font-semibold tabular-nums transition disabled:cursor-not-allowed',
+                      receivedNumber === amount
+                        ? 'border-accent bg-accent-soft text-accent'
+                        : 'border-line bg-card text-ink-soft hover:bg-accent-soft'
+                    )}
+                  >
+                    {amount === due ? 'Vừa đủ' : formatNumber(amount)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {due > 0 && (
+              <p
+                aria-live="polite"
+                className={cn('text-xs font-semibold', !received ? 'text-muted' : cashShort ? 'text-danger' : 'text-success')}
+              >
+                {!received
+                  ? 'Nhập số tiền hoặc chọn nhanh để tính tiền thừa'
+                  : cashShort
+                    ? `Khách đưa thiếu ${formatCurrency(due - receivedNumber)}, chưa thể hoàn tất`
+                    : `Tiền thừa trả khách: ${formatCurrency(receivedNumber - due)}`}
+              </p>
+            )}
           </div>
         )}
 
-        <Button
-          className="w-full"
-          icon={<Printer className="size-4" aria-hidden="true" />}
-          disabled={!canComplete}
-          loading={completing}
-          onClick={onComplete}
-        >
-          {method === 'BANK_TRANSFER' ? 'Tạo QR chờ thanh toán' : 'In hóa đơn và hoàn tất'}
-        </Button>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex gap-2">
           <Button
             variant="secondary"
-            icon={<FileClock className="size-4" aria-hidden="true" />}
+            className="shrink-0 px-3"
             disabled={disabled || itemCount === 0}
             loading={savingDraft}
             onClick={onSaveDraft}
           >
-            Lưu đơn nháp
+            Lưu nháp
           </Button>
-          <Button variant="secondary" icon={<Undo2 className="size-4" aria-hidden="true" />} onClick={onReturn}>
-            Đổi trả
+          <Button
+            className="min-w-0 flex-1 px-3"
+            icon={
+              method === 'BANK_TRANSFER' ? (
+                <QrCode className="size-4" aria-hidden="true" />
+              ) : (
+                <Printer className="size-4" aria-hidden="true" />
+              )
+            }
+            disabled={!canComplete}
+            loading={completing}
+            onClick={onComplete}
+          >
+            {method === 'BANK_TRANSFER' ? 'Tạo QR chờ thanh toán' : 'In hóa đơn và hoàn tất'}
+            <kbd className="rounded bg-white/20 px-1 font-sans text-[10px]">F9</kbd>
           </Button>
         </div>
       </div>

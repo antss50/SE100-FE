@@ -10,6 +10,9 @@ export interface ToastItem {
 
 interface ToastState {
   toasts: ToastItem[]
+  /** Góc hiển thị; màn có nút chính ở góc phải dưới (POS) chuyển sang trái. */
+  side: 'left' | 'right'
+  setSide: (side: 'left' | 'right') => void
   push: (tone: ToastTone, message: string) => void
   dismiss: (id: number) => void
 }
@@ -19,6 +22,8 @@ let nextId = 1
 
 export const useToastStore = create<ToastState>((set, get) => ({
   toasts: [],
+  side: 'right',
+  setSide: (side) => set({ side }),
   push: (tone, message) => {
     const id = nextId++
     set({ toasts: [...get().toasts, { id, tone, message }] })

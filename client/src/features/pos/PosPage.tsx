@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, FileClock } from 'lucide-react'
+import { AlertTriangle, FileClock, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUiStore } from '../../app/store'
 import { useCan } from '../../app/usePermission'
-import { Button, toast } from '../../components/ui'
+import { Button, toast, useToastStore } from '../../components/ui'
 import { queryKeys } from '../../lib/query-keys'
 import { ordersService } from '../../services/orders.service'
 import { shiftsService } from '../../services/shifts.service'
@@ -164,21 +164,14 @@ export function PosPage() {
     return () => window.removeEventListener('keydown', handler)
   }, [navigate])
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3">
-        <div>
-          <h1 className="text-lg font-bold text-ink">Màn hình thu ngân POS</h1>
-          <p className="text-xs text-muted">
-            {shift ? `Ca ${shift.shiftCode} · mở lúc ${formatDateTime(shift.openedAt)}` : 'Chưa mở ca làm việc'}
-            {draftId !== null && ' · đang sửa đơn nháp'}
-          </p>
-        </div>
-        <Button variant="secondary" size="sm" icon={<FileClock className="size-4" aria-hidden="true" />} onClick={() => setShowDrafts(true)}>
-          Đơn nháp{draftsCount > 0 ? ` (${draftsCount})` : ''}
-        </Button>
-      </div>
+  // Thông báo mặc định ở góc phải dưới sẽ che nút hoàn tất và tổng tiền, nên ở POS chuyển sang trái.
+  useEffect(() => {
+    useToastStore.getState().setSide('left')
+    return () => useToastStore.getState().setSide('right')
+  }, [])
 
+  return (
+    <div className="flex flex-col gap-4 lg:h-[calc(100dvh-7rem)] lg:min-h-[38rem]">
       {noShift && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger">
           <p className="flex items-center gap-2 font-semibold">
@@ -199,11 +192,32 @@ export function PosPage() {
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <ProductSearchPanel searchRef={searchRef} scanRef={scanRef} disabled={noShift} onAdd={onAdd} />
-        <div className="space-y-4 lg:sticky lg:top-4 self-start">
-          <CustomerPanel phoneRef={phoneRef} quote={quote} disabled={noShift} />
-          <CartPanel quote={quoteQuery.isFetching ? undefined : quote} disabled={noShift} />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3">
+            <div>
+              <h1 className="text-lg font-bold text-ink">Màn hình thu ngân POS</h1>
+              <p className="text-xs text-muted">
+                {shift ? `Ca ${shift.shiftCode} · mở lúc ${formatDateTime(shift.openedAt)}` : 'Chưa mở ca làm việc'}
+                {draftId !== null && ' · đang sửa đơn nháp'}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="secondary" size="sm" icon={<Undo2 className="size-4" aria-hidden="true" />} onClick={() => navigate('/returns')}>
+                Đổi trả (F4)
+              </Button>
+              <Button variant="secondary" size="sm" icon={<FileClock className="size-4" aria-hidden="true" />} onClick={() => setShowDrafts(true)}>
+                Đơn nháp{draftsCount > 0 ? ` (${draftsCount})` : ''}
+              </Button>
+            </div>
+          </div>
+          <ProductSearchPanel searchRef={searchRef} scanRef={scanRef} disabled={noShift} onAdd={onAdd} />
+        </div>
+
+        {/* Cột đơn hàng: khách → giỏ (tự co giãn, cuộn riêng) → ưu đãi → thanh toán, gói trong một màn hình */}
+        <div className="flex flex-col rounded-2xl border border-line bg-white lg:min-h-0 lg:overflow-y-auto">
+          <CustomerPanel phoneRef={phoneRef} disabled={noShift} />
+          <CartPanel quote={quote} updating={quoteQuery.isFetching} disabled={noShift} />
           <PaymentPanel
             quote={quote}
             quoting={quoteQuery.isFetching}
@@ -212,7 +226,6 @@ export function PosPage() {
             savingDraft={saveDraft.isPending}
             onComplete={() => completeRef.current()}
             onSaveDraft={() => saveDraft.mutate()}
-            onReturn={() => navigate('/returns')}
           />
         </div>
       </div>
