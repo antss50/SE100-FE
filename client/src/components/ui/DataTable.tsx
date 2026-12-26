@@ -47,6 +47,8 @@ export function groupRowsByKey<T>(rows: readonly T[], keyFn: (row: T) => string 
   return [...map.values()]
 }
 
+/** Ô chữ được xuống dòng khi bảng chật để không phải cuộn ngang; ô canh phải (số, tiền) luôn giữ một dòng. */
+const CELL_ALIGN = { left: 'text-left', right: 'text-right whitespace-nowrap', center: 'text-center' }
 const ALIGN = { left: 'text-left', right: 'text-right', center: 'text-center' }
 
 /** Bảng dữ liệu có đủ 3 trạng thái: đang tải, lỗi, rỗng. */
@@ -76,7 +78,7 @@ export function DataTable<T>({
     return groupBy ? groupRowsByKey(rows, groupBy) : rows.map((row) => [row])
   }, [rows, groupBy])
 
-  const cellPad = compact ? 'px-2.5 py-2.5' : 'px-4 py-3'
+  const cellPad = compact ? 'px-2 py-2.5' : 'px-3 py-3'
   let rowIndex = 0
 
   return (
@@ -89,7 +91,7 @@ export function DataTable<T>({
               <th
                 key={c.key}
                 scope="col"
-                className={cn('text-xs font-semibold text-muted', cellPad, ALIGN[c.align ?? 'left'], c.className, 'whitespace-nowrap')}
+                className={cn('text-xs font-semibold text-muted', cellPad, ALIGN[c.align ?? 'left'], c.className)}
               >
                 {c.header}
               </th>
@@ -122,11 +124,11 @@ export function DataTable<T>({
                               rowSpan={merged ? group.length : undefined}
                               onClick={merged && onRowClick ? (e) => e.stopPropagation() : undefined}
                               className={cn(
-                                'whitespace-nowrap text-sm font-normal text-ink',
+                                'text-sm font-normal text-ink',
                                 cellPad,
                                 merged && 'border-r border-line bg-white align-middle',
                                 merged && onRowClick && 'cursor-default',
-                                ALIGN[c.align ?? 'left'],
+                                CELL_ALIGN[c.align ?? 'left'],
                                 c.className,
                                 c.cellClassName
                               )}
@@ -138,7 +140,7 @@ export function DataTable<T>({
                         return (
                           <td
                             key={c.key}
-                            className={cn('whitespace-nowrap text-sm font-normal text-ink', cellPad, ALIGN[c.align ?? 'left'], c.className, c.cellClassName)}
+                            className={cn('text-sm font-normal text-ink', cellPad, CELL_ALIGN[c.align ?? 'left'], c.className, c.cellClassName)}
                           >
                             {c.render(row, currentIndex)}
                           </td>

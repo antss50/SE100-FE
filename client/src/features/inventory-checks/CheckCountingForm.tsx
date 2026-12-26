@@ -135,17 +135,17 @@ export function CheckCountingForm({ check }: { check: InventoryCheckDetail }) {
         </div>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] border-collapse text-left text-sm font-normal text-ink">
+        <table className="w-full border-collapse text-left text-sm font-normal text-ink">
           <thead>
             <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
-              <th className="whitespace-nowrap px-4 py-3">STT</th>
-              <th className="whitespace-nowrap px-4 py-3">Sản phẩm &amp; SKU</th>
-              {check.checkType === 'WAREHOUSE' && <th className="whitespace-nowrap px-4 py-3">Mã lô</th>}
-              {check.checkType === 'WAREHOUSE' && <th className="whitespace-nowrap px-4 py-3">Hạn sử dụng</th>}
-              <th className="whitespace-nowrap px-4 py-3 text-right">{check.checkType === 'DISPLAY' ? 'SL trưng bày theo hệ thống' : 'SL trong kho theo hệ thống'}</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right">SL thực tế</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right">Chênh lệch</th>
-              <th className="whitespace-nowrap px-4 py-3">Ghi chú</th>
+              <th className="px-3 py-3">STT</th>
+              <th className="px-3 py-3">Sản phẩm &amp; SKU</th>
+              {check.checkType === 'WAREHOUSE' && <th className="px-3 py-3">Mã lô</th>}
+              {check.checkType === 'WAREHOUSE' && <th className="px-3 py-3">Hạn sử dụng</th>}
+              <th className="px-3 py-3 text-right">{check.checkType === 'DISPLAY' ? 'SL trưng bày theo hệ thống' : 'SL trong kho theo hệ thống'}</th>
+              <th className="px-3 py-3 text-right">SL thực tế</th>
+              <th className="px-3 py-3 text-right">Chênh lệch</th>
+              <th className="px-3 py-3">Ghi chú</th>
             </tr>
           </thead>
           <tbody>
@@ -159,11 +159,11 @@ export function CheckCountingForm({ check }: { check: InventoryCheckDetail }) {
                     const diff = counted === null ? null : counted - l.snapshotQty
                     return (
                       <tr key={l.id} className="border-t border-line align-top">
-                        <td className="whitespace-nowrap px-4 py-3 text-muted tabular-nums">{index + 1}</td>
+                        <td className="px-3 py-3 text-muted tabular-nums">{index + 1}</td>
                         {pos === 0 && (
                           <td
                             rowSpan={group.length > 1 ? group.length : undefined}
-                            className={cn('whitespace-nowrap px-4 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
+                            className={cn('px-3 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
                           >
                             <p className="font-medium text-ink">{l.productName}</p>
                             <p className="font-mono text-xs text-muted">{l.sku}</p>
@@ -174,10 +174,10 @@ export function CheckCountingForm({ check }: { check: InventoryCheckDetail }) {
                             )}
                           </td>
                         )}
-                        {check.checkType === 'WAREHOUSE' && <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium">{l.lotCode}</td>}
-                        {check.checkType === 'WAREHOUSE' && <td className="whitespace-nowrap px-4 py-3">{formatDate(l.expDate)}</td>}
-                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatNumber(l.snapshotQty)}</td>
-                        <td className="w-32 whitespace-nowrap px-4 py-2.5">
+                        {check.checkType === 'WAREHOUSE' && <td className="px-3 py-3 font-mono text-xs font-medium">{l.lotCode}</td>}
+                        {check.checkType === 'WAREHOUSE' && <td className="px-3 py-3">{formatDate(l.expDate)}</td>}
+                        <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatNumber(l.snapshotQty)}</td>
+                        <td className="w-32 px-3 py-2.5">
                           <NumberInput
                             type="number"
                             min={0}
@@ -189,10 +189,10 @@ export function CheckCountingForm({ check }: { check: InventoryCheckDetail }) {
                             className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-right text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
                           />
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums">
                           {diff === null ? <span className="text-muted">—</span> : <span className={diff < 0 ? 'text-danger' : diff > 0 ? 'text-success' : ''}>{diff > 0 ? `+${diff}` : diff}</span>}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2.5">
+                        <td className="px-3 py-2.5">
                           <input
                             value={entries[l.id].note}
                             maxLength={255}

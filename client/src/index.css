@@ -55,7 +55,6 @@ body {
   }
 
   table thead th {
-    white-space: nowrap;
     font-size: 0.75rem;
     line-height: 1rem;
     font-weight: 600;
@@ -63,10 +62,58 @@ body {
   }
 
   table tbody td {
-    white-space: nowrap;
     font-size: 0.875rem;
     line-height: 1.25rem;
     font-weight: 400;
     color: var(--color-ink);
+    overflow-wrap: break-word;
+  }
+}
+
+/* Màn hình hẹp hơn 1280px: thu lề ô để bảng vừa khung, không phải cuộn ngang (D53). */
+@media (max-width: 1279.98px) {
+  table :is(th, td):not([colspan]) {
+    padding-inline: 0.375rem;
+  }
+
+  table :is(th, td):first-child:not([colspan]) {
+    padding-left: 0.75rem;
+  }
+
+  /* Bảng nhập liệu nhiều ô: mỗi dòng thành một khối, nhãn cột lấy từ data-label. */
+  .table-stack,
+  .table-stack tbody {
+    display: block;
+  }
+
+  .table-stack :is(colgroup, thead) {
+    display: none;
+  }
+
+  .table-stack tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .table-stack td {
+    display: block;
+    border: 0;
+    padding: 0 !important;
+    text-align: left;
+  }
+
+  .table-stack td[data-wide] {
+    grid-column: 1 / -1;
+  }
+
+  .table-stack td[data-label]::before {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--color-muted);
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 600;
   }
 }

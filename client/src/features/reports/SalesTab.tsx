@@ -91,7 +91,7 @@ export function SalesTab({ controller }: { controller: ReportRangeController }) 
             <StatCard label="Số lượng bán" value={formatNumber(report.summary.itemsSold)} icon={Package} />
             <StatCard label="Hoàn trả" value={formatCurrency(report.summary.returnedAmount)} icon={Undo2} hint={`${formatNumber(report.summary.returnCount)} phiếu trả`} />
           </div>
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid gap-5 xl:grid-cols-2">
             <Panel title="Theo phương thức thanh toán">
               <HBarList
                 items={report.byPayment.map((p) => ({ label: `${PAYMENT_METHOD_LABELS[p.method]} (${p.orderCount} đơn)`, value: p.amount }))}

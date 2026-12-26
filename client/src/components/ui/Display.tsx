@@ -17,7 +17,7 @@ const TONES: Record<StatusTone, string> = {
 /** Nhãn trạng thái có chấm màu (theo thiết kế LUMINA). */
 export function StatusBadge({ tone, children }: { tone: StatusTone; children: ReactNode }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', TONES[tone])}>
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full xl:whitespace-nowrap px-2.5 py-1 text-xs font-medium', TONES[tone])}>
       <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       {children}
     </span>

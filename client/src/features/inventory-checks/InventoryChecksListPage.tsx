@@ -36,8 +36,8 @@ export function InventoryChecksListPage() {
     { key: 'code', header: 'Mã lịch', render: (item) => <span className="font-mono font-semibold">{item.checkCode}</span> }, type,
     { key: 'scheduled', header: 'Thời gian dự kiến', render: (item) => formatDateTime(item.scheduledAt) }, assignee, scope, state, action,
   ] : [
-    { key: 'code', header: 'Mã phiếu', render: (item) => <span className="font-mono font-semibold">{item.checkCode}</span> },
-    { key: 'schedule', header: 'Mã lịch liên kết', render: (item) => item.scheduleCode ?? '—' }, type,
+    { key: 'code', header: 'Mã phiếu / Lịch liên kết', render: (item) => <><p className="font-mono font-semibold">{item.checkCode}</p><p className="text-xs text-muted">{item.scheduleCode ? `Lịch ${item.scheduleCode}` : '—'}</p></> },
+    type,
     { key: 'started', header: 'Thời gian bắt đầu', render: (item) => formatDateTime(item.snapshotAt) }, assignee, scope,
     { key: 'lines', header: 'Số dòng kiểm kê', align: 'right', render: (item) => formatNumber(item.lineCount) },
     { key: 'diff', header: 'Số dòng chênh lệch', align: 'right', render: (item) => item.submittedAt ? formatNumber(item.differenceLineCount) : '—' },

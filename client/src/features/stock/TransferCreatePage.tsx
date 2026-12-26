@@ -257,15 +257,15 @@ export function TransferCreatePage() {
         </div>
         {batchesQuery.error && <p role="alert" className="p-3 text-sm text-danger">{getErrorMessage(batchesQuery.error)}</p>}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] table-fixed border-collapse text-sm">
-            <colgroup><col className="w-10" /><col className="w-[250px]" /><col className="w-[180px]" />
+          <table className="table-stack w-full table-fixed border-collapse text-sm">
+            <colgroup><col className="w-10" /><col /><col className="w-[180px]" />
               <col className="w-[115px]" /><col className="w-[105px]" /><col className="w-[125px]" />
               <col className="w-[150px]" /><col className="w-12" /></colgroup>
             <thead><tr className="border-b border-line bg-accent-soft/60 text-left text-xs font-semibold text-muted">
-              <th className="whitespace-nowrap px-2 py-2.5">STT</th><th className="whitespace-nowrap px-2 py-2.5">Sản phẩm &amp; SKU</th>
-              <th className="whitespace-nowrap px-2 py-2.5">Mã lô</th><th className="whitespace-nowrap px-2 py-2.5">HSD</th>
-              <th className="whitespace-nowrap px-2 py-2.5">SL kho</th><th className="whitespace-nowrap px-2 py-2.5">SL trưng bày</th>
-              <th className="whitespace-nowrap px-2 py-2.5">SL điều chuyển</th><th className="whitespace-nowrap px-2 py-2.5">Xóa</th>
+              <th className="px-2 py-2.5">STT</th><th className="px-2 py-2.5">Sản phẩm &amp; SKU</th>
+              <th className="px-2 py-2.5">Mã lô</th><th className="px-2 py-2.5">HSD</th>
+              <th className="px-2 py-2.5">SL kho</th><th className="px-2 py-2.5">SL trưng bày</th>
+              <th className="px-2 py-2.5">SL điều chuyển</th><th className="px-2 py-2.5">Xóa</th>
             </tr></thead>
             <tbody>
               {groups.map((group) => <Fragment key={group.key}>{group.lines.map((line, pos) => {
@@ -276,8 +276,8 @@ export function TransferCreatePage() {
                 const candidates = candidatesFor(group.productId)
                 const duplicate = Boolean(batch && lines.some((item) => item.id !== line.id && item.batchId === batch.id))
                 return <tr key={line.id} className={`border-t border-line align-top ${rowLocked ? 'bg-neutral-soft/40 opacity-60' : ''}`}>
-                  <td className="px-1 py-2 text-muted">{index + 1}</td>
-                  {pos === 0 && <td rowSpan={group.lines.length} className="border-r border-line/60 px-1 py-2 align-top">
+                  <td data-label="STT" className="px-1 py-2 text-muted">{index + 1}</td>
+                  {pos === 0 && <td data-wide rowSpan={group.lines.length} className="border-r border-line/60 px-1 py-2 align-top">
                     <select aria-label={`Sản phẩm dòng ${index + 1}`} className={inputClass} value={group.productId} disabled={rowLocked}
                       onChange={(event) => changeProduct(group.lines.map((item) => item.id), Number(event.target.value))}>
                       <option value={0}>Chọn sản phẩm</option>
@@ -302,7 +302,7 @@ export function TransferCreatePage() {
                       </button>}
                     </div>}
                   </td>}
-                  <td className="px-1 py-2">
+                  <td data-label="Mã lô" className="px-1 py-2">
                     <input aria-label={`Mã lô dòng ${index + 1}`} role="combobox" aria-autocomplete="list"
                       list={`transfer-lots-${line.id}`} className={`${inputClass} font-mono ${!rowLocked && line.lotCode && !batch ? 'border-danger' : ''}`}
                       value={line.lotCode} disabled={!group.productId || rowLocked}
@@ -316,10 +316,10 @@ export function TransferCreatePage() {
                     {!rowLocked && line.lotCode && !batch && <p className="mt-1 text-xs text-danger">Mã lô không hợp lệ cho sản phẩm hoặc hướng này</p>}
                     {!rowLocked && duplicate && <p className="mt-1 text-xs text-danger">Lô đã có trong phiếu</p>}
                   </td>
-                  <td className="px-1 py-3">{batch ? formatDate(batch.expDate) : '—'}</td>
-                  <td className="px-1 py-3">{batch ? formatNumber(batch.warehouseQty) : '—'}</td>
-                  <td className="px-1 py-3">{batch ? formatNumber(batch.onHandQty !== undefined ? batch.onHandQty - batch.warehouseQty : batch.displayQty) : '—'}</td>
-                  <td className="px-1 py-2"><input aria-label={`SL điều chuyển dòng ${index + 1}`} className={`${inputClass} ${rowLocked || valid || !line.batchId ? '' : 'border-danger'}`}
+                  <td data-label="HSD" className="px-1 py-3">{batch ? formatDate(batch.expDate) : '—'}</td>
+                  <td data-label="SL kho" className="px-1 py-3">{batch ? formatNumber(batch.warehouseQty) : '—'}</td>
+                  <td data-label="SL trưng bày" className="px-1 py-3">{batch ? formatNumber(batch.onHandQty !== undefined ? batch.onHandQty - batch.warehouseQty : batch.displayQty) : '—'}</td>
+                  <td data-label="SL điều chuyển" className="px-1 py-2"><input aria-label={`SL điều chuyển dòng ${index + 1}`} className={`${inputClass} ${rowLocked || valid || !line.batchId ? '' : 'border-danger'}`}
                     type="number" min={1} step={1} disabled={rowLocked} max={batch ? sourceAvailable(batch, direction) : undefined}
                     value={line.quantity} onChange={(event) => setLines((current) => current.map((item) => item.id === line.id
                       ? { ...item, quantity: Number(event.target.value) } : item))} />
@@ -331,7 +331,7 @@ export function TransferCreatePage() {
                     <Trash2 className="size-4" aria-hidden="true" /></button></td>
                 </tr>
               })}</Fragment>)}
-              {lines.length === 0 && <tr><td colSpan={8} className="px-4 py-10 text-center text-sm text-muted">Chưa có sản phẩm trong phiếu. Bấm Thêm sản phẩm hoặc tìm sản phẩm bằng thanh công cụ.</td></tr>}
+              {lines.length === 0 && <tr><td data-wide colSpan={8} className="px-3 py-10 text-center text-sm text-muted">Chưa có sản phẩm trong phiếu. Bấm Thêm sản phẩm hoặc tìm sản phẩm bằng thanh công cụ.</td></tr>}
             </tbody>
           </table>
         </div>

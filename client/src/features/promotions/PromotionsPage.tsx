@@ -99,14 +99,14 @@ export function PromotionsPage() {
     {
       key: 'type',
       header: 'Loại',
-      render: (p) => <span className="rounded-md bg-accent-soft px-2 py-0.5 text-xs text-accent">{PROMOTION_TYPE_LABELS[p.promotionType as PromotionType]}</span>,
+      render: (p) => <span className="inline-block rounded-md bg-accent-soft px-2 py-0.5 text-xs text-accent">{PROMOTION_TYPE_LABELS[p.promotionType as PromotionType]}</span>,
     },
     { key: 'value', header: 'Ưu đãi', render: (p) => <span className="text-sm">{summarizePromotion(p)}</span> },
     {
       key: 'time',
       header: 'Thời gian',
       render: (p) => (
-        <div className="text-xs">
+        <div className="whitespace-nowrap text-xs">
           <p>{formatDateTime(p.startAt)}</p>
           <p className="text-muted">đến {formatDateTime(p.endAt)}</p>
         </div>
@@ -140,8 +140,9 @@ export function PromotionsPage() {
               variant="ghost"
               icon={<BarChart3 className="size-3.5" aria-hidden="true" />}
               onClick={() => navigate(`/promotions/${p.id}/report`)}
+              title="Xem hiệu quả"
             >
-              Xem hiệu quả
+              <span className="max-2xl:sr-only">Xem hiệu quả</span>
             </Button>
           )}
           {canManage && (<>
@@ -153,8 +154,9 @@ export function PromotionsPage() {
               setEditing(p)
               setFormOpen(true)
             }}
+            title="Sửa"
           >
-            Sửa
+            <span className="max-2xl:sr-only">Sửa</span>
           </Button>
           {p.status !== 'DRAFT' && p.phase !== 'ENDED' && (
             <Button
@@ -162,13 +164,14 @@ export function PromotionsPage() {
               variant="ghost"
               icon={p.status === 'ACTIVE' ? <Pause className="size-3.5" aria-hidden="true" /> : <Play className="size-3.5" aria-hidden="true" />}
               onClick={() => setToggling(p)}
+              title={p.status === 'ACTIVE' ? 'Tạm dừng' : 'Kích hoạt'}
             >
-              {p.status === 'ACTIVE' ? 'Tạm dừng' : 'Kích hoạt'}
+              <span className="max-2xl:sr-only">{p.status === 'ACTIVE' ? 'Tạm dừng' : 'Kích hoạt'}</span>
             </Button>
           )}
           {p.status === 'DRAFT' && (
-            <Button size="sm" variant="ghost" icon={<Play className="size-3.5" aria-hidden="true" />} onClick={() => setToggling(p)}>
-              Kích hoạt
+            <Button size="sm" variant="ghost" icon={<Play className="size-3.5" aria-hidden="true" />} onClick={() => setToggling(p)} title="Kích hoạt">
+              <span className="max-2xl:sr-only">Kích hoạt</span>
             </Button>
           )}
           </>)}

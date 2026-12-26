@@ -316,13 +316,13 @@ export function CustomersListPage() {
           <table className="w-full border-collapse text-left text-sm font-normal text-ink">
             <thead>
               <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
-                <th className="whitespace-nowrap px-4 py-3">Mã khách hàng</th>
-                <th className="whitespace-nowrap px-4 py-3">Khách hàng</th>
-                <th className="whitespace-nowrap px-4 py-3">Số điện thoại</th>
-                <th className="whitespace-nowrap px-4 py-3">Hạng thành viên</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">Điểm khả dụng</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">Tổng chi tiêu</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">Trạng thái</th>
+                <th className="px-3 py-3">Mã khách hàng</th>
+                <th className="px-3 py-3">Khách hàng</th>
+                <th className="px-3 py-3">Số điện thoại</th>
+                <th className="px-3 py-3">Hạng thành viên</th>
+                <th className="px-3 py-3 text-right">Điểm khả dụng</th>
+                <th className="px-3 py-3 text-right">Tổng chi tiêu</th>
+                <th className="px-3 py-3 text-right">Trạng thái</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line text-sm">
@@ -335,7 +335,7 @@ export function CustomersListPage() {
                     key={cus.id}
                     className="group transition hover:bg-card"
                   >
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium text-accent">
+                    <td className="px-3 py-3 font-mono text-xs font-medium text-accent">
                       <Link
                         to={`/customers/${cus.customerCode}`}
                         className="hover:underline"
@@ -344,7 +344,7 @@ export function CustomersListPage() {
                       </Link>
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="px-3 py-3">
                       <div className="flex items-center gap-3">
                         <div className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-accent-soft/60 text-xs font-semibold text-accent">
                           {getInitials(cus.fullName)}
@@ -360,11 +360,11 @@ export function CustomersListPage() {
                       </div>
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink">
+                    <td className="px-3 py-3 font-mono text-xs text-ink">
                       {cus.phoneNumber}
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="px-3 py-3">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tierStyle.bgClass} ${tierStyle.textClass} ${tierStyle.borderClass}`}
                       >
@@ -373,18 +373,18 @@ export function CustomersListPage() {
                       </span>
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-ink">
+                    <td className="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums text-ink">
                       {formatNumber(cus.rewardPoints)}{' '}
                       <span className="text-xs font-normal text-muted">
                         pts
                       </span>
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-accent">
+                    <td className="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums text-accent">
                       {formatCurrency(cus.totalSpent)}
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <td className="whitespace-nowrap px-3 py-3 text-right">
                       {isInactive ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-0.5 text-xs font-semibold text-danger">
                           <span className="size-1.5 rounded-full bg-danger" />

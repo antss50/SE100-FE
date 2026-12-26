@@ -186,15 +186,15 @@ export function DisposalCreatePage() {
         <section className="rounded-2xl border border-line bg-white">
           <h2 className="border-b border-line p-4 text-sm font-bold text-ink">Số lượng xuất ({selected.length} lô)</h2>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm font-normal text-ink">
+            <table className="w-full border-collapse text-left text-sm font-normal text-ink">
               <thead>
                 <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
-                  <th className="whitespace-nowrap px-4 py-3">Sản phẩm &amp; SKU</th>
-                  <th className="whitespace-nowrap px-4 py-3">Mã lô</th>
-                  <th className="whitespace-nowrap px-4 py-3">HSD</th>
-                  <th className="whitespace-nowrap px-4 py-3 text-right">Tồn kho</th>
-                  <th className="whitespace-nowrap px-4 py-3 text-right">SL xuất</th>
-                  <th className="whitespace-nowrap px-4 py-3">Ghi chú / điều kiện</th>
+                  <th className="px-3 py-3">Sản phẩm &amp; SKU</th>
+                  <th className="px-3 py-3">Mã lô</th>
+                  <th className="px-3 py-3">HSD</th>
+                  <th className="px-3 py-3 text-right">Tồn kho</th>
+                  <th className="px-3 py-3 text-right">SL xuất</th>
+                  <th className="px-3 py-3">Ghi chú / điều kiện</th>
                 </tr>
               </thead>
               <tbody>
@@ -205,7 +205,7 @@ export function DisposalCreatePage() {
                         {pos === 0 && (
                           <td
                             rowSpan={group.length > 1 ? group.length : undefined}
-                            className={cn('whitespace-nowrap px-4 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
+                            className={cn('px-3 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
                           >
                             <p className="font-medium text-ink">{b.productName}</p>
                             <p className="font-mono text-xs text-muted">{b.sku}</p>
@@ -216,10 +216,10 @@ export function DisposalCreatePage() {
                             )}
                           </td>
                         )}
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium">{b.lotCode}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{formatDate(b.expDate)}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatNumber(b.onHandQty)}</td>
-                        <td className="w-28 whitespace-nowrap px-4 py-2.5">
+                        <td className="px-3 py-3 font-mono text-xs font-medium">{b.lotCode}</td>
+                        <td className="px-3 py-3">{formatDate(b.expDate)}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatNumber(b.onHandQty)}</td>
+                        <td className="w-28 px-3 py-2.5">
                           <NumberInput
                             type="number"
                             min={1}
@@ -230,7 +230,7 @@ export function DisposalCreatePage() {
                             className="w-full rounded-lg border border-line bg-white px-2 py-1.5 text-right text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
                           />
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2.5">
+                        <td className="px-3 py-2.5">
                           <input
                             aria-label={`Ghi chú lô ${b.lotCode}`}
                             maxLength={255}

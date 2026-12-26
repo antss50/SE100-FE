@@ -22,7 +22,7 @@ import { usersService } from '../../services/users.service'
 import type { UserItem } from '../../types/api'
 import { formatAnyDateTime, getInitials, getRoleBadgeMeta } from '../../utils/format'
 import { CreateUserModal } from './CreateUserModal'
-import { Pagination, toast } from '../../components/ui'
+import { Pagination, SoftBreak, toast } from '../../components/ui'
 import { getErrorMessage } from '../../utils/error'
 
 const PAGE_SIZE = 20
@@ -285,12 +285,12 @@ export function UsersListPage() {
           <table className="w-full border-collapse text-left text-sm font-normal text-ink">
             <thead>
               <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
-                <th className="whitespace-nowrap px-4 py-3">Nhân viên</th>
-                <th className="whitespace-nowrap px-4 py-3">Email &amp; điện thoại</th>
-                <th className="whitespace-nowrap px-4 py-3">Vai trò</th>
-                <th className="whitespace-nowrap px-4 py-3">Trạng thái &amp; bảo mật</th>
-                <th className="whitespace-nowrap px-4 py-3">Đăng nhập / ca trực</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
+                <th className="px-3 py-3">Nhân viên</th>
+                <th className="px-3 py-3">Email &amp; điện thoại</th>
+                <th className="px-3 py-3">Vai trò</th>
+                <th className="px-3 py-3">Trạng thái &amp; bảo mật</th>
+                <th className="px-3 py-3">Đăng nhập / ca trực</th>
+                <th className="px-3 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line text-sm">
@@ -304,7 +304,7 @@ export function UsersListPage() {
                     key={staff.id}
                     className="group transition hover:bg-card"
                   >
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="px-3 py-3">
                       <div className="flex items-center gap-3">
                         <div className="relative shrink-0">
                           <div
@@ -340,14 +340,14 @@ export function UsersListPage() {
                       </div>
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <p className="font-medium text-ink">{staff.email}</p>
+                    <td className="px-3 py-3">
+                      <p className="font-medium text-ink"><SoftBreak text={staff.email ?? ''} /></p>
                       <p className="mt-0.5 font-mono text-xs text-muted">
                         {staff.phoneNumber}
                       </p>
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="px-3 py-3">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${roleMeta.bgClass} ${roleMeta.textClass}`}
                       >
@@ -358,7 +358,7 @@ export function UsersListPage() {
                       </span>
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="px-3 py-3">
                       {isLocked ? (
                         <div>
                           <span className="inline-flex items-center gap-1.5 font-medium text-danger">
@@ -381,7 +381,7 @@ export function UsersListPage() {
                       )}
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="px-3 py-3">
                       <p className="font-medium text-ink">
                         {staff.lastLoginAt ? formatAnyDateTime(staff.lastLoginAt) : 'Chưa đăng nhập'}
                       </p>
@@ -393,7 +393,7 @@ export function UsersListPage() {
                       </p>
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <td className="whitespace-nowrap px-3 py-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         <Link
                           to={`/users/${staff.employeeCode}`}

@@ -507,25 +507,25 @@ export function CustomerDetailPage() {
                 <table className="w-full border-collapse text-left text-sm font-normal text-ink">
                   <thead>
                     <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
-                      <th className="whitespace-nowrap px-4 py-3">Mã đơn hàng</th>
-                      <th className="whitespace-nowrap px-4 py-3">Ngày giờ mua</th>
-                      <th className="whitespace-nowrap px-4 py-3">Sản phẩm chính</th>
-                      <th className="whitespace-nowrap px-4 py-3 text-right">Tổng thanh toán</th>
-                      <th className="whitespace-nowrap px-4 py-3 text-center">Tích điểm</th>
-                      <th className="whitespace-nowrap px-4 py-3 text-center">Trạng thái</th>
-                      <th className="whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
+                      <th className="px-3 py-3">Mã đơn hàng</th>
+                      <th className="px-3 py-3">Ngày giờ mua</th>
+                      <th className="px-3 py-3">Sản phẩm chính</th>
+                      <th className="px-3 py-3 text-right">Tổng thanh toán</th>
+                      <th className="px-3 py-3 text-center">Tích điểm</th>
+                      <th className="px-3 py-3 text-center">Trạng thái</th>
+                      <th className="px-3 py-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line text-sm">
                     {orders.map((ord) => (
                       <tr key={ord.orderCode} className="hover:bg-card">
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium text-accent">
+                        <td className="px-3 py-3 font-mono text-xs font-medium text-accent">
                           {ord.orderCode}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm text-ink-soft">
+                        <td className="px-3 py-3 text-sm text-ink-soft">
                           {formatAnyDateTime(ord.purchasedAt)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td className="px-3 py-3">
                           <div className="flex items-center gap-3">
                             <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-accent-soft/50 font-mono text-xs font-semibold text-accent">
                               {ord.brandShort}
@@ -540,18 +540,18 @@ export function CustomerDetailPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-ink">
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums text-ink">
                           {formatCurrency(ord.totalPaid)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-center font-medium tabular-nums text-success">
+                        <td className="px-3 py-3 text-center font-medium tabular-nums text-success">
                           +{ord.pointsEarned} pts
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-center">
+                        <td className="px-3 py-3 text-center">
                           <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
                             ● Hoàn thành
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <td className="whitespace-nowrap px-3 py-3 text-right">
                           <button
                             type="button"
                             onClick={() =>

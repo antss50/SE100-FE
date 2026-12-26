@@ -61,7 +61,7 @@ export function PurchaseOrderLinesEditor({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full table-fixed border-collapse text-sm">
+      <table className="table-stack w-full table-fixed border-collapse text-sm">
         <colgroup>
           <col className="w-9" />
           <col />
@@ -75,15 +75,15 @@ export function PurchaseOrderLinesEditor({
         </colgroup>
         <thead>
           <tr className="border-b border-line bg-accent-soft/60 text-left text-xs font-semibold text-muted">
-            <th className="whitespace-nowrap px-2 py-2.5 text-center">#</th>
-            <th className="whitespace-nowrap px-2 py-2.5">Sản phẩm &amp; SKU</th>
-            <th className="whitespace-nowrap px-2 py-2.5">Mã lô nhập</th>
-            <th className="whitespace-nowrap px-2 py-2.5">NSX</th>
-            <th className="whitespace-nowrap px-2 py-2.5">HSD</th>
-            <th className="whitespace-nowrap px-2 py-2.5 text-right">SL</th>
-            <th className="whitespace-nowrap px-2 py-2.5 text-right">Giá nhập</th>
-            <th className="whitespace-nowrap px-2 py-2.5 text-right">Thành tiền</th>
-            <th className="whitespace-nowrap px-2 py-2.5">
+            <th className="px-2 py-2.5 text-center">#</th>
+            <th className="px-2 py-2.5">Sản phẩm &amp; SKU</th>
+            <th className="px-2 py-2.5">Mã lô nhập</th>
+            <th className="px-2 py-2.5">NSX</th>
+            <th className="px-2 py-2.5">HSD</th>
+            <th className="px-2 py-2.5 text-right">SL</th>
+            <th className="px-2 py-2.5 text-right">Giá nhập</th>
+            <th className="px-2 py-2.5 text-right">Thành tiền</th>
+            <th className="px-2 py-2.5">
               <span className="sr-only">Xóa dòng</span>
             </th>
           </tr>
@@ -100,10 +100,11 @@ export function PurchaseOrderLinesEditor({
 
                 return (
                   <tr key={field.id} className="border-t border-line align-top">
-                    <td className="px-2 py-2 text-center text-muted tabular-nums">{index + 1}</td>
+                    <td data-label="Dòng" className="px-2 py-2 text-center text-muted tabular-nums">{index + 1}</td>
                     {posInGroup === 0 && (
                       <td
                         rowSpan={group.indices.length}
+                        data-wide
                         className="border-r border-line/60 px-2 py-2 align-top"
                       >
                         <select
@@ -147,7 +148,7 @@ export function PurchaseOrderLinesEditor({
                         {groupError && <p className="mt-1 text-xs text-danger">{groupError}</p>}
                       </td>
                     )}
-                    <td className="px-1 py-1.5">
+                    <td data-label="Mã lô nhập" className="px-1 py-1.5">
                       <input
                         aria-label={`Mã lô dòng ${index + 1}`}
                         className={cn(CELL, 'font-mono', err(index, 'lotCode') ? 'border-danger' : 'border-line')}
@@ -156,10 +157,10 @@ export function PurchaseOrderLinesEditor({
                       {existingLots[index] && <p className="mt-1 text-xs text-info">Lô đã có trong kho</p>}
                       {err(index, 'lotCode') && <p className="mt-1 text-xs text-danger">{err(index, 'lotCode')}</p>}
                     </td>
-                    <td className="px-1 py-1.5">
+                    <td data-label="NSX" className="px-1 py-1.5">
                       <input type="date" aria-label={`Ngày sản xuất dòng ${index + 1}`} className={cn(CELL, 'border-line')} {...register(`lines.${index}.mfgDate`)} />
                     </td>
-                    <td className="px-1 py-1.5">
+                    <td data-label="HSD" className="px-1 py-1.5">
                       <input
                         type="date"
                         aria-label={`Hạn dùng dòng ${index + 1}`}
@@ -168,7 +169,7 @@ export function PurchaseOrderLinesEditor({
                       />
                       {err(index, 'expDate') && <p className="mt-1 text-xs text-danger">{err(index, 'expDate')}</p>}
                     </td>
-                    <td className="px-1.5 py-2">
+                    <td data-label="SL" className="px-1.5 py-2">
                       <NumberInput
                         type="number"
                         min={1}
@@ -178,7 +179,7 @@ export function PurchaseOrderLinesEditor({
                       />
                       {err(index, 'quantity') && <p className="mt-1 text-xs text-danger">{err(index, 'quantity')}</p>}
                     </td>
-                    <td className="px-1.5 py-2">
+                    <td data-label="Giá nhập" className="px-1.5 py-2">
                       <NumberInput
                         type="number"
                         min={0}
@@ -188,7 +189,7 @@ export function PurchaseOrderLinesEditor({
                       />
                       {err(index, 'unitCost') && <p className="mt-1 text-xs text-danger">{err(index, 'unitCost')}</p>}
                     </td>
-                    <td className="whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums">{formatCurrency(lineTotals[index] ?? 0)}</td>
+                    <td data-label="Thành tiền" className="whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums">{formatCurrency(lineTotals[index] ?? 0)}</td>
                     <td className="px-1 py-2 text-center">
                       <button
                         type="button"

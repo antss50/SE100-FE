@@ -77,20 +77,20 @@ export function OrderDetailPage() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <section className="overflow-x-auto rounded-2xl border border-line bg-white">
           <h2 className="border-b border-line p-4 text-base font-bold text-ink">Chi tiết sản phẩm và lô hàng</h2>
           <table className="w-full border-collapse text-left text-sm font-normal text-ink">
             <caption className="sr-only">Dòng hàng của đơn</caption>
             <thead>
               <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
-                <th className="whitespace-nowrap px-4 py-3">Sản phẩm &amp; SKU</th>
-                <th className="whitespace-nowrap px-4 py-3">Lô &amp; HSD</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">SL</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">Đơn giá</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">Giảm</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">Thành tiền</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">Đã trả</th>
+                <th className="px-3 py-3">Sản phẩm &amp; SKU</th>
+                <th className="px-3 py-3">Lô &amp; HSD</th>
+                <th className="px-3 py-3 text-right">SL</th>
+                <th className="px-3 py-3 text-right">Đơn giá</th>
+                <th className="px-3 py-3 text-right">Giảm</th>
+                <th className="px-3 py-3 text-right">Thành tiền</th>
+                <th className="px-3 py-3 text-right">Đã trả</th>
               </tr>
             </thead>
             <tbody>
@@ -101,7 +101,7 @@ export function OrderDetailPage() {
                       {pos === 0 && (
                         <td
                           rowSpan={group.length > 1 ? group.length : undefined}
-                          className={cn('whitespace-nowrap px-4 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
+                          className={cn('px-3 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
                         >
                           <p className="font-medium text-ink">{l.productName}</p>
                           <p className="font-mono text-xs text-muted">{l.sku}</p>
@@ -112,7 +112,7 @@ export function OrderDetailPage() {
                           )}
                         </td>
                       )}
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="px-3 py-3">
                         <p className="font-mono text-xs font-medium text-ink">
                           {l.lotCode} {l.lineType === 'GIFT' && <StatusBadge tone="success">Quà tặng</StatusBadge>}
                         </p>
@@ -123,15 +123,15 @@ export function OrderDetailPage() {
                           </p>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{l.quantity}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatCurrency(l.unitPrice)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right text-xs tabular-nums text-muted">
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{l.quantity}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatCurrency(l.unitPrice)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right text-xs tabular-nums text-muted">
                         {l.lineDiscount + l.tierDiscount + l.orderDiscount + l.pointsDiscount > 0
                           ? `−${formatCurrency(l.lineDiscount + l.tierDiscount + l.orderDiscount + l.pointsDiscount)}`
                           : '—'}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">{formatCurrency(l.lineTotal)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums">{formatCurrency(l.lineTotal)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
                         {returnedQuantities[l.id] ?? 0}/{l.quantity}
                       </td>
                     </tr>
@@ -140,7 +140,7 @@ export function OrderDetailPage() {
               ))}
               {order.lines.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted">
+                  <td colSpan={7} className="px-3 py-8 text-center text-muted">
                     Đơn nháp chưa có dòng hàng chốt lô.
                   </td>
                 </tr>

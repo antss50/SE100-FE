@@ -40,17 +40,17 @@ export function ReturnLinesTable({ lines, selection, onChange }: ReturnLinesTabl
         <caption className="sr-only">Sản phẩm trong đơn hàng gốc</caption>
         <thead>
           <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
-            <th className="w-10 whitespace-nowrap px-3 py-3">
+            <th className="w-10 px-3 py-3">
               <span className="sr-only">Chọn</span>
             </th>
-            <th className="whitespace-nowrap px-3 py-3">Sản phẩm &amp; SKU</th>
-            <th className="whitespace-nowrap px-3 py-3">Mã lô</th>
-            <th className="whitespace-nowrap px-3 py-3 text-right">Đã mua</th>
-            <th className="whitespace-nowrap px-3 py-3 text-right">Đã trả</th>
-            <th className="whitespace-nowrap px-3 py-3 text-right">Thành tiền</th>
-            <th className="whitespace-nowrap px-3 py-3">Số lượng trả</th>
-            <th className="whitespace-nowrap px-3 py-3">Lý do trả hàng</th>
-            <th className="whitespace-nowrap px-3 py-3">Tình trạng</th>
+            <th className="px-3 py-3">Sản phẩm &amp; SKU</th>
+            <th className="px-3 py-3">Mã lô</th>
+            <th className="px-3 py-3 text-right">Đã mua</th>
+            <th className="px-3 py-3 text-right">Đã trả</th>
+            <th className="px-3 py-3 text-right">Thành tiền</th>
+            <th className="px-3 py-3">Số lượng trả</th>
+            <th className="px-3 py-3">Lý do trả hàng</th>
+            <th className="px-3 py-3">Tình trạng</th>
           </tr>
         </thead>
         <tbody ref={tableRef}>
@@ -87,7 +87,7 @@ export function ReturnLinesTable({ lines, selection, onChange }: ReturnLinesTabl
                             : 'hover:bg-neutral-soft/30'
                     }`}
                   >
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td className="px-3 py-2.5">
                       <input
                         type="checkbox"
                         className="size-6 cursor-pointer accent-accent disabled:cursor-not-allowed"
@@ -112,7 +112,7 @@ export function ReturnLinesTable({ lines, selection, onChange }: ReturnLinesTabl
                       <td
                         rowSpan={group.length > 1 ? group.length : undefined}
                         className={cn(
-                          'whitespace-nowrap px-3 py-2.5 align-middle',
+                          'px-3 py-2.5 align-middle',
                           group.length > 1 && 'border-r border-line bg-white'
                         )}
                       >
@@ -127,14 +127,14 @@ export function ReturnLinesTable({ lines, selection, onChange }: ReturnLinesTabl
                         )}
                       </td>
                     )}
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td className="px-3 py-2.5">
                       <p className="font-mono text-xs font-medium text-ink">{l.lotCode}</p>
                       {l.lineType === 'GIFT' && <span className="text-xs text-success">(quà tặng)</span>}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{l.quantity}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{l.returnedQuantity}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{formatCurrency(l.lineTotal)}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td className="px-3 py-2.5">
                       <NumberInput
                         type="number"
                         min={1}
@@ -153,7 +153,7 @@ export function ReturnLinesTable({ lines, selection, onChange }: ReturnLinesTabl
                       />
                       <span className="ml-1 text-xs text-muted">tối đa {l.returnableQuantity}</span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td className="px-3 py-2.5">
                       <select
                         aria-label={`Lý do trả hàng ${l.productName}`}
                         disabled={disabled || !sel.selected}
@@ -177,7 +177,7 @@ export function ReturnLinesTable({ lines, selection, onChange }: ReturnLinesTabl
                         ))}
                       </select>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td className="px-3 py-2.5">
                       <select
                         aria-label={`Tình trạng ${l.productName}`}
                         disabled

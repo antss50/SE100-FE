@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Button, DataTable, Input, Modal, PageHeader, Pagination, Select, StatusBadge, type Column } from '../../components/ui'
+import { Button, DataTable, Input, Modal, PageHeader, Pagination, Select, SoftBreak, StatusBadge, type Column } from '../../components/ui'
 import { queryKeys } from '../../lib/query-keys'
 import { auditService } from '../../services/audit.service'
 import type { AuditLogRecord, AuditModule } from '../../types/reports'
@@ -86,9 +86,9 @@ export function AuditLogsPage() {
         </div>
       ),
     },
-    { key: 'action', header: 'Hành động', render: (l) => <span className="font-mono text-xs">{l.action}</span> },
+    { key: 'action', header: 'Hành động', render: (l) => <span className="font-mono text-xs"><SoftBreak text={l.action} /></span> },
     { key: 'module', header: 'Module', render: (l) => <StatusBadge tone="neutral">{AUDIT_MODULE_LABELS[l.module]}</StatusBadge> },
-    { key: 'entity', header: 'Đối tượng', render: (l) => (l.entityType ? `${l.entityType}${l.entityId ? ` #${l.entityId}` : ''}` : '—') },
+    { key: 'entity', header: 'Đối tượng', render: (l) => (l.entityType ? <SoftBreak text={`${l.entityType}${l.entityId ? ` #${l.entityId}` : ''}`} /> : '—') },
     { key: 'details', header: 'Chi tiết', render: (l) => <span className="line-clamp-2 max-w-xs text-xs text-muted">{summarizeDetails(l)}</span> },
     {
       key: 'view',

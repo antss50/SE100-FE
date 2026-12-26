@@ -82,7 +82,7 @@ export function StockPage() {
       key: 'product',
       header: 'Sản phẩm & SKU',
       mergeByGroup: true,
-      className: 'w-[22%] min-w-[165px] max-w-[230px]',
+      className: 'w-[22%] min-w-[130px] max-w-[230px]',
       cellClassName: 'whitespace-normal',
       render: (b) => (
         <div>
@@ -148,9 +148,9 @@ export function StockPage() {
       className: 'px-2',
       render: (b) => (
         <div className="space-y-0.5">
-          <p className="text-xs font-medium tabular-nums text-ink">HSD: {formatDate(b.expDate)}</p>
+          <p className="whitespace-nowrap text-xs font-medium tabular-nums text-ink">HSD: {formatDate(b.expDate)}</p>
           <ExpiryBadge status={b.expiryStatus} days={b.daysToExpiry} />
-          <p className="text-[11px] tabular-nums text-muted">NSX: {formatDate(b.mfgDate)}</p>
+          <p className="whitespace-nowrap text-[11px] tabular-nums text-muted">NSX: {formatDate(b.mfgDate)}</p>
         </div>
       ),
     },
@@ -187,14 +187,14 @@ export function StockPage() {
     },
     ...(canFull
       ? ([
-        { key: 'cost', header: 'Giá vốn', align: 'right', className: 'px-2 font-medium tabular-nums', render: (b) => formatCurrency(b.costPrice) },
+        { key: 'cost', header: 'Giá vốn', align: 'right', className: 'hidden px-2 font-medium tabular-nums xl:table-cell', render: (b) => formatCurrency(b.costPrice) },
         {
           key: 'actions',
           header: 'Thao tác',
           align: 'right',
           className: 'px-2',
           render: (b) => (
-            <div className="flex items-center justify-end gap-1.5">
+            <div className="flex flex-col items-end gap-1.5 2xl:flex-row 2xl:items-center 2xl:justify-end">
               {canScheduleCheck && (
                 <Button
                   size="sm"
@@ -369,9 +369,9 @@ export function StockPage() {
           onRowClick={canFull ? (b) => navigate(`/stock/${b.id}`) : undefined}
         />
         {batches.data && (
-          <div className="overflow-x-auto border-t border-line p-4">
-            <div className="flex w-max min-w-full flex-nowrap items-center justify-between gap-3">
-              <div className="flex w-max shrink-0 flex-nowrap items-center gap-2">
+          <div className="border-t border-line p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
                 {selected.length > 0 ? (
                   <span aria-live="polite" className="mr-1 rounded-full bg-accent-soft px-3 py-2 text-sm font-semibold text-accent-strong">
                     Đã chọn {selected.length} lô

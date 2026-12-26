@@ -72,12 +72,12 @@ export function ReturnDetailPage() {
           <caption className="sr-only">Dòng hàng của phiếu trả</caption>
           <thead>
             <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
-              <th className="whitespace-nowrap px-4 py-3">Sản phẩm &amp; SKU</th>
-              <th className="whitespace-nowrap px-4 py-3">Mã lô</th>
-              <th className="whitespace-nowrap px-4 py-3">Loại dòng</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right">SL</th>
-              <th className="whitespace-nowrap px-4 py-3">Tình trạng</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right">Tiền</th>
+              <th className="px-3 py-3">Sản phẩm &amp; SKU</th>
+              <th className="px-3 py-3">Mã lô</th>
+              <th className="px-3 py-3">Loại dòng</th>
+              <th className="px-3 py-3 text-right">SL</th>
+              <th className="px-3 py-3">Tình trạng</th>
+              <th className="px-3 py-3 text-right">Tiền</th>
             </tr>
           </thead>
           <tbody>
@@ -88,7 +88,7 @@ export function ReturnDetailPage() {
                     {pos === 0 && (
                       <td
                         rowSpan={group.length > 1 ? group.length : undefined}
-                        className={cn('whitespace-nowrap px-4 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
+                        className={cn('px-3 py-3 align-top', group.length > 1 && 'border-r border-line/60')}
                       >
                         <p className="font-medium text-ink">{l.productName}</p>
                         <p className="font-mono text-xs text-muted">{l.sku}</p>
@@ -99,10 +99,10 @@ export function ReturnDetailPage() {
                         )}
                       </td>
                     )}
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium">{l.lotCode}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{l.lineKind === 'RETURN' ? 'Nhận hàng về' : 'Trừ giá trị quà'}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{l.quantity}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{l.lineKind === 'RETURN' ? (l.itemCondition === 'INTACT' ? 'Còn nguyên seal' : 'Đã mở / hư hỏng') : '—'}</td>
+                    <td className="px-3 py-3 font-mono text-xs font-medium">{l.lotCode}</td>
+                    <td className="px-3 py-3">{l.lineKind === 'RETURN' ? 'Nhận hàng về' : 'Trừ giá trị quà'}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{l.quantity}</td>
+                    <td className="px-3 py-3">{l.lineKind === 'RETURN' ? (l.itemCondition === 'INTACT' ? 'Còn nguyên seal' : 'Đã mở / hư hỏng') : '—'}</td>
                     <td className={`whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums ${l.refundAmount < 0 ? 'text-danger' : ''}`}>{formatCurrency(l.refundAmount)}</td>
                   </tr>
                 ))}

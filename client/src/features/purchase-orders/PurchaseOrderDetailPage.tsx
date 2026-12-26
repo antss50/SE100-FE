@@ -210,19 +210,19 @@ export function PurchaseOrderDetailPage() {
           <caption className="sr-only">Các dòng lô của phiếu nhập</caption>
           <thead>
             <tr className="border-b border-line bg-accent-soft/60 text-xs font-semibold text-muted">
-              <th className="whitespace-nowrap px-4 py-3">Sản phẩm &amp; SKU</th>
-              <th className="whitespace-nowrap px-4 py-3">Mã lô</th>
-              <th className="whitespace-nowrap px-4 py-3">NSX</th>
-              <th className="whitespace-nowrap px-4 py-3">HSD</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right">SL</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right">Giá nhập</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right">Thành tiền</th>
+              <th className="px-3 py-3">Sản phẩm &amp; SKU</th>
+              <th className="px-3 py-3">Mã lô</th>
+              <th className="px-3 py-3">NSX</th>
+              <th className="px-3 py-3">HSD</th>
+              <th className="px-3 py-3 text-right">SL</th>
+              <th className="px-3 py-3 text-right">Giá nhập</th>
+              <th className="px-3 py-3 text-right">Thành tiền</th>
             </tr>
           </thead>
           <tbody>
             {productGroups.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted">
+                <td colSpan={7} className="px-3 py-8 text-center text-muted">
                   Chưa có dòng sản phẩm nào.
                 </td>
               </tr>
@@ -234,7 +234,7 @@ export function PurchaseOrderDetailPage() {
                       {idx === 0 && (
                         <td
                           rowSpan={group.lines.length}
-                          className={group.lines.length > 1 ? 'whitespace-nowrap border-r border-line bg-white px-4 py-3 align-middle' : 'whitespace-nowrap px-4 py-3 align-middle'}
+                          className={group.lines.length > 1 ? 'border-r border-line bg-white px-3 py-3 align-middle' : 'px-3 py-3 align-middle'}
                         >
                           <p className="font-medium text-ink">{group.productName}</p>
                           <p className="font-mono text-xs text-muted">{group.sku}</p>
@@ -245,12 +245,12 @@ export function PurchaseOrderDetailPage() {
                           )}
                         </td>
                       )}
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium">{l.lotCode}</td>
-                      <td className="whitespace-nowrap px-4 py-3">{formatDate(l.mfgDate)}</td>
-                      <td className="whitespace-nowrap px-4 py-3">{formatDate(l.expDate)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatNumber(l.quantity)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatCurrency(l.unitCost)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">{formatCurrency(l.lineTotal)}</td>
+                      <td className="px-3 py-3 font-mono text-xs font-medium">{l.lotCode}</td>
+                      <td className="px-3 py-3">{formatDate(l.mfgDate)}</td>
+                      <td className="px-3 py-3">{formatDate(l.expDate)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatNumber(l.quantity)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatCurrency(l.unitCost)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums">{formatCurrency(l.lineTotal)}</td>
                     </tr>
                   ))}
                 </Fragment>
