@@ -77,6 +77,7 @@ export const queryKeys = {
   stock: {
     all: ['stock'] as const,
     batches: (params: object) => ['stock', 'batches', params] as const,
+    allBatches: (params: object) => ['stock', 'all-batches', params] as const,
     summary: ['stock', 'summary'] as const,
     product: (id: number | string) => ['stock', 'product', String(id)] as const,
     fefo: (code: string) => ['stock', 'fefo', code] as const,

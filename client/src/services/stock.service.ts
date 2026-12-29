@@ -14,6 +14,15 @@ export const stockService = {
   batches(params: GetStockBatchesParams = {}): Promise<ApiSuccessResponse<PaginatedData<StockBatchItem>>> {
     return apiRequest<PaginatedData<StockBatchItem>>(`/stock/batches${toQueryString(params)}`, { method: 'GET' })
   },
+  /** Mọi lô khớp bộ lọc: đọc lần lượt các trang 1000 lô (giới hạn pageSize của backend) để màn hình gom lô theo sản phẩm. */
+  async allBatches(params: Omit<GetStockBatchesParams, 'page' | 'pageSize'> = {}): Promise<StockBatchItem[]> {
+    const items: StockBatchItem[] = []
+    for (let page = 1; ; page++) {
+      const { data } = await stockService.batches({ ...params, page, pageSize: 1000 })
+      items.push(...data.items)
+      if (data.items.length === 0 || items.length >= data.totalItems) return items
+    }
+  },
   /** STK-02: GET /stock/summary */
   summary(): Promise<ApiSuccessResponse<StockSummary>> {
     return apiRequest<StockSummary>('/stock/summary', { method: 'GET' })

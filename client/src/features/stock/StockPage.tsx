@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeftRight, Boxes, Clock, Layers, ShieldAlert, Plus, PackageMinus, ClipboardCheck, Beaker, TriangleAlert, Lightbulb, RotateCcw } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCan } from '../../app/usePermission'
 import {
@@ -10,6 +10,7 @@ import {
   Pagination,
   StatCard,
   cn,
+  groupRowsByKey,
   type Column,
 } from '../../components/ui'
 import { queryKeys } from '../../lib/query-keys'
@@ -22,6 +23,7 @@ import { ExpiryBadge } from './ExpiryBadge'
 import { FefoScanPanel } from './FefoScanPanel'
 
 type Tab = 'ALL' | 'EXPIRY' | 'QUARANTINE'
+/** Số sản phẩm mỗi trang; các lô của một sản phẩm luôn nằm trọn trong một trang (D54). */
 const PAGE_SIZE = 10
 
 /** STK-02 (tồn theo lô) và STK-03 (cận hạn / hết hạn). Thu ngân chỉ thấy tồn khả dụng. */
@@ -49,14 +51,16 @@ export function StockPage() {
     expiry: tab === 'EXPIRY' ? (expiry === 'ALL' ? 'WARNING' : expiry) : canFull ? expiry : undefined,
     quarantined: tab === 'QUARANTINE' ? true : undefined,
     inStockOnly: canFull && inStockOnly ? true : undefined,
-    page,
-    pageSize: PAGE_SIZE,
   }
   const batches = useQuery({
-    queryKey: queryKeys.stock.batches(params),
-    queryFn: () => stockService.batches(params),
+    queryKey: queryKeys.stock.allBatches(params),
+    queryFn: () => stockService.allBatches(params),
     placeholderData: (prev) => prev,
   })
+  // Nhóm giữ thứ tự FEFO: sản phẩm có lô hạn sớm nhất đứng trước, trong nhóm lô hạn sớm đứng trước.
+  const productGroups = useMemo(() => groupRowsByKey(batches.data ?? [], (b) => b.productId), [batches.data])
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(productGroups.length / PAGE_SIZE)))
+  const pageRows = productGroups.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).flat()
   const summary = useQuery({
     queryKey: queryKeys.stock.summary,
     queryFn: () => stockService.summary(),
@@ -358,7 +362,7 @@ export function StockPage() {
         <DataTable
           caption="Tồn kho theo lô, sắp theo FEFO"
           columns={columns}
-          rows={batches.data?.data.items}
+          rows={batches.data && pageRows}
           rowKey={(b) => b.id}
           groupBy={(b) => b.productId}
           compact
@@ -402,7 +406,7 @@ export function StockPage() {
                 )}
               </div>
               <div className="shrink-0">
-                <Pagination page={batches.data.data.page} pageSize={batches.data.data.pageSize} totalItems={batches.data.data.totalItems} onPageChange={setPage} unit="lô" />
+                <Pagination page={currentPage} pageSize={PAGE_SIZE} totalItems={productGroups.length} onPageChange={setPage} unit={`sản phẩm (${formatNumber(batches.data.length)} lô)`} />
               </div>
             </div>
           </div>
